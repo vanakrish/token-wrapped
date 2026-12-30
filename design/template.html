@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Token Wrapped</title>
+<!-- Slide ideas and counting rules: T3 Code Wrapped 2026 (github.com/pingdotgg/t3code, MIT). -->
+<style>
+@font-face{font-family:"Wrapped Inter";src:url(data:font/woff2;base64,__FONT__) format("woff2");font-weight:100 900;font-display:block}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;background:#07080B}
+body{font-family:"Wrapped Inter",system-ui,sans-serif;font-feature-settings:"cv09","cv11";-webkit-font-smoothing:antialiased;overflow:hidden}
+#stage{position:fixed;inset:0;container:stage/size;overflow:hidden;touch-action:pan-y}
+.slide{--m:clamp(22px,4.4cqw,88px);--ink:#111214;--dim:rgb(17 18 20/.64);--hot:#1B33D1;position:absolute;inset:0;display:flex;flex-direction:column;
+  padding:clamp(26px,5.2cqh,64px) var(--m) calc(clamp(58px,9cqh,84px) + env(safe-area-inset-bottom));background:var(--bg);color:var(--ink)}
+.slide h2{font-weight:650;letter-spacing:-.052em;line-height:1.04;font-size:clamp(34px,min(6.4cqw,11.6cqh),132px);text-wrap:balance;max-width:16em}
+.slide h2 em{font-style:normal;color:var(--hot)}
+.slide h2 svg{width:.8em;height:.8em;vertical-align:-.06em;margin-right:.08em;fill:currentColor}
+.slide .sub{margin-top:.5em;font-weight:600;letter-spacing:-.028em;line-height:1.24;font-size:clamp(16px,min(2.35cqw,4.3cqh),44px);color:var(--dim);max-width:36em;text-wrap:pretty}
+.slide .sub b{font-weight:600;color:var(--ink)}
+.slide .over{font-weight:650;letter-spacing:-.03em;line-height:1.1;font-size:clamp(17px,min(2.5cqw,4.6cqh),46px);margin-bottom:.45em;color:var(--hot)}
+.still .slide{padding-bottom:clamp(24px,5cqh,60px)}
+.slide .viz{flex:1;min-height:0;margin-top:clamp(14px,3cqh,40px);position:relative}
+.slide .viz.bleed{margin-inline:calc(var(--m) * -1)}
+.slide .viz svg{display:block;position:absolute;inset:0;overflow:visible}
+.slide .foot{display:flex;justify-content:space-between;gap:2em;margin-top:clamp(8px,1.4cqh,16px);font-size:clamp(12px,1.05cqw,17px);font-weight:550;letter-spacing:-.01em;line-height:1.35;color:var(--dim)}
+.slide .foot span:last-child:not(:first-child){text-align:right;flex:none}
+.count{display:inline-block;white-space:nowrap}
+.nb{white-space:nowrap}
+svg text{font-family:inherit;font-weight:600;letter-spacing:-.015em}
+@container stage (aspect-ratio < 1){
+  .slide{padding-top:clamp(36px,7cqh,80px)}
+  .slide h2{font-size:clamp(32px,min(10.4cqw,7cqh),96px)}
+  .slide .sub{font-size:clamp(16px,min(4.4cqw,3cqh),34px)}
+  .slide .over{font-size:clamp(18px,min(4.8cqw,3.4cqh),38px)}
+  .slide .foot{flex-direction:column;gap:.3em}
+  .slide .foot span:last-child:not(:first-child){text-align:left}
+}
+@container stage (aspect-ratio > 1.2){
+  .side h2{max-width:6.6em;font-size:clamp(34px,min(7.4cqw,13cqh),150px)}
+  .side .viz{position:absolute;inset:clamp(20px,5cqh,60px) var(--m) clamp(58px,10cqh,96px) 50%;margin:0}
+  .side .sub{max-width:17em}
+  .side .foot{margin-top:auto;max-width:46%;display:block}
+  .still .side .viz{bottom:clamp(20px,5cqh,60px)}
+}
+/* The one entrance: each slide wipes in from the right, then its chart draws once. */
+@media (prefers-reduced-motion:no-preference){
+  .moving .slide.on{animation:wipe .72s cubic-bezier(.7,0,.16,1) both}
+  .moving .on .up{animation:up .8s cubic-bezier(.22,1,.36,1) calc(.3s + var(--d,0ms)) both}
+  .moving .on .gy{transform-box:fill-box;transform-origin:50% 100%;animation:gy .7s cubic-bezier(.22,1,.36,1) calc(.45s + var(--d,0ms)) both}
+  .moving .on .gx{transform-box:fill-box;transform-origin:0 50%;animation:gx .8s cubic-bezier(.22,1,.36,1) calc(.45s + var(--d,0ms)) both}
+  .moving .on .fa{animation:fa .5s ease-out calc(.45s + var(--d,0ms)) both}
+}
+@keyframes wipe{from{clip-path:inset(0 0 0 100%)}to{clip-path:inset(0)}}
+@keyframes up{from{opacity:0;transform:translateY(.5em)}}
+@keyframes gy{from{transform:scaleY(0)}}
+@keyframes gx{from{transform:scaleX(0)}}
+@keyframes fa{from{opacity:0}}
+#nav[hidden],.still .tools{display:none!important}
+#nav{position:fixed;left:50%;bottom:calc(clamp(12px,2.2vh,22px) + env(safe-area-inset-bottom));translate:-50% 0;display:flex;gap:8px;z-index:5;color:var(--nav,#111214)}
+button{font:600 14px/1 "Wrapped Inter",sans-serif;letter-spacing:-.01em;color:inherit;border:0;cursor:pointer;border-radius:99px;min-height:36px;padding:0 16px;background:color-mix(in srgb,currentColor 14%,transparent);position:relative;overflow:hidden;touch-action:manipulation}
+button:hover{background:color-mix(in srgb,currentColor 22%,transparent)}
+button:focus-visible{outline:3px solid currentColor;outline-offset:2px}
+button[hidden]{display:none}
+#play{min-width:86px}
+#play i{position:absolute;inset:0;background:currentColor;opacity:.2;transform-origin:0 50%;transform:scaleX(var(--p,0))}
+#play span{position:relative}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.cardslide{align-items:center}
+.cardslide h2{font-size:clamp(24px,min(3.4cqw,5.4cqh),52px);align-self:stretch;max-width:none;text-align:center}
+.cardslide .viz{width:100%;display:grid;place-items:center;margin-top:clamp(10px,2cqh,24px)}
+.cardslide canvas{max-width:100%;max-height:100%;border-radius:clamp(12px,1.7cqw,26px);box-shadow:0 18px 60px rgb(40 10 110/.22)}
+.tools{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:clamp(10px,2cqh,20px)}
+</style>
+</head>
+<body>
+<main id="stage" aria-roledescription="carousel" aria-label="Token Wrapped"></main>
+<nav id="nav" aria-label="Slides">
+  <button id="back" type="button">Back</button>
+  <button id="play" type="button"><i></i><span>Pause</span></button>
+  <button id="next" type="button">Next</button>
+</nav>
+<p class="sr" role="status" aria-live="polite" id="say"></p>
+<script type="module">
+const R = __DATA__;
+const LOGO = __LOGOS__;
+
+/* ---------- words and numbers ---------- */
+const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const LONG = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+const Y = R.year, JAN1 = `${Y}-01-01`, LENGTH = Math.round((Date.parse(`${Y + 1}-01-01`) - Date.parse(JAN1)) / 864e5), isoOf = d => new Date(d * 864e5).toISOString().slice(0, 10);
+const OWNER = R.name ? `${R.name}’s Token Wrapped` : "Token Wrapped"; document.title = `${OWNER} ${Y}`;
+const FAM = {Opus:{dark:"#F08A5D",light:"#D2582B"},Fable:{dark:"#F4EFE6",light:"#3D1BA8"},Sonnet:{dark:"#6EA0FF",light:"#2F5BFF"},Haiku:{dark:"#5CD6C0",light:"#0F766E"},Mythos:{dark:"#FF8DB8",light:"#BE185D"},GPT:{dark:"#B7E36B",light:"#3F6212"},Gemini:{dark:"#FFD54A",light:"#8A5A00"},Other:{dark:"#8A90A0",light:"#6B7080"}};
+const FAMS = Object.keys(FAM).filter(f => (R.tokens_by_family[f] ?? 0) / R.tokens_total >= .005);
+const n0 = n => Math.round(n).toLocaleString("en-US");
+const plural = (n, one, many = one + "s") => `${n0(n)} ${Math.round(n) === 1 ? one : many}`;
+const day = (iso, long) => { const [, m, d] = iso.split("-").map(Number); return `${(long ? LONG : MONTHS)[m - 1]} ${d}`; };
+const dnum = iso => Math.round(Date.parse(iso) / 864e5);
+const hour = h => (h %= 24, `${h % 12 || 12} ${h < 12 ? "AM" : "PM"}`);
+const hourName = h => h === 0 ? "midnight" : h === 12 ? "noon" : hour(h);
+/* 67.6 billion, 412 million, 38 thousand: one number and its unit, at whatever size a year turns out to be */
+const unit = n => { const [d, long, short] = n >= 999.5e9 ? [1e12, "trillion", "T"] : n >= 999.5e6 ? [1e9, "billion", "B"] : n >= 999.5e3 ? [1e6, "million", "M"] : n >= 1e3 ? [1e3, "thousand", "K"] : [1, "", ""], v = n / d; return {v: v >= 99.95 || d === 1 ? n0(v) : v.toFixed(1), long, short}; };
+const words = n => { const u = unit(n); return `${u.v} ${u.long}`.trim(); }, brief = n => { const u = unit(n); return u.v + u.short; };
+const until = R.tokens_placed_by_estimate_until, guess = until ? `${+until.slice(8) <= 10 ? "early " : +until.slice(8) <= 20 ? "mid-" : "late "}${LONG[+until.slice(5, 7) - 1]}` : "";
+const madeUp = m => !!until && m.month <= until.slice(0, 7); /* a month whose tokens are partly an estimate */
+const famOf = model => FAM[model.split(" ")[0]] ? model.split(" ")[0] : "Other";
+const local = s => { const d = new Date(s * 1000 + R.utc_offset_minutes * 6e4); return {h: d.getUTCHours(), m: d.getUTCMinutes(), iso: d.toISOString().slice(0, 10)}; };
+const clock = s => { const {h, m} = local(s); return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
+const MAKER = {GPT: "GPT", Gemini: "Gemini", Other: null}, brand = name => { const f = famOf(name); return LOGO[f in MAKER ? MAKER[f] : "Claude"] ?? null; };
+const count = (n, before = "", after = "") => `<span class="count" data-n="${n}" data-b="${before}" data-a="${after}">${before}${n0(n)}${after}</span>`;
+const mark = name => { const l = brand(name); return l ? `<svg viewBox="${l.box}" aria-hidden="true"><path fill-rule="evenodd" d="${l.d}"/></svg>` : ""; };
+const TM = R.months.filter(m => m.tokens > 0 && (m.token_days >= m.days / 2 || madeUp(m)));
+const firstDay = Object.keys(R.daily).sort()[0], tokenDay = R.tokens_by_day[0]?.[0], gap = tokenDay && !until && dnum(tokenDay) - dnum(firstDay) > 14; /* earlier logs were deleted */
+const SPAN = TM.length > 2 ? null : tokenDay && R.tokens_by_day.length > 4 ? Array.from({length: dnum(R.tokens_by_day.at(-1)[0]) - dnum(tokenDay) + 1}, (_, i) => { const iso = isoOf(dnum(tokenDay) + i), q = R.tokens_by_day.find(t => t[0] === iso); return {iso, tokens: q?.[1] ?? 0, fam: q?.[2] ?? "Other"}; }) : null; /* too few months for bars by month, so by day */
+const share = (m, f) => (m.families[f] ?? 0) / Math.max(1, m.tokens);
+
+
+/* ---------- drawing ---------- */
+const f1 = n => +n.toFixed(2);
+const rect = (x, y, w, h, fill, r = 0, cls = "", d = 0, extra = "") => `<rect x="${f1(x)}" y="${f1(y)}" width="${f1(Math.max(0, w))}" height="${f1(Math.max(0, h))}" rx="${f1(Math.min(r, w / 2, h / 2))}" fill="${fill}" class="${cls}" style="--d:${d}ms" ${extra}/>`;
+const text = (x, y, s, size, fill, anchor = "start", weight = 600, cls = "fa", d = 0) => `<text x="${f1(x)}" y="${f1(y)}" font-size="${f1(size)}" fill="${fill}" text-anchor="${anchor}" style="font-weight:${weight};--d:${d}ms" class="${cls}">${s}</text>`;
+const glyph = (x, y, s, fill, name) => { const l = brand(name); if (!l) return ""; const [a, b, w, h] = l.box.split(" ").map(Number), k = s / Math.max(w, h); return `<path transform="translate(${f1(x)} ${f1(y)}) scale(${k}) translate(${-a} ${-b})" d="${l.d}" fill-rule="evenodd" fill="${fill}"/>`; };
+const land = () => innerWidth > innerHeight * 1.1;
+const small = (w, h) => Math.max(12, Math.min(20, Math.min(w, h * 2.2) * .0155));
+
+const nth = n => { const k = 10 ** Math.floor(Math.log10(Math.max(10, n))); return (n / k >= 5 ? [k, 2.5 * k, 5 * k, 7.5 * k] : n / k >= 2 ? [.5 * k, k, 2 * k, 3 * k, 4 * k] : [k / 10, k / 2, k, 1.5 * k]).filter(v => v < n * .97 && (v > n * .08 || n > 1e4)); };
+function vizTotal(w, h) { /* prompts so far, day by day */
+  const s = small(w, h), a = dnum(JAN1), m = w > 700 ? w * .044 : 22, base = h - s * 2, top = base - s * 2.4, bars = Math.min(182, Math.floor((w - m * 2) / 5)), step = (w - m * 2) / bars;
+  const run = []; let sum = 0; for (let d = 0; d < LENGTH; d++) { sum += R.daily[new Date((a + d) * 864e5).toISOString().slice(0, 10)] ?? 0; run.push(sum); }
+  let o = ""; for (let i = 0; i < bars; i++) { const v = Math.max(2, run[Math.min(LENGTH - 1, Math.floor((i + 1) / bars * LENGTH) - 1)] / sum * top); o += rect(m + i * step, base - v, step * .62, v, "#111214", 0, "gy", i * 5); }
+  for (const n of nth(sum)) { const d = run.findIndex(v => v >= n), x = m + d / LENGTH * (w - m * 2), y = base - run[d] / sum * top, iso = new Date((a + d) * 864e5).toISOString().slice(0, 10), tx = Math.max(m + s * 4, x - s * .2);
+    o += `<circle cx="${f1(x)}" cy="${f1(y)}" r="${f1(s * .42)}" fill="#1B33D1" class="fa" style="--d:900ms"/>` + text(tx, y - s * 2, n0(n), s * 1.7, "#1B33D1", "end", 700, "fa", 900) + text(tx, y - s * .8, day(iso), s, "#111214A8", "end", 600, "fa", 900); }
+  return o + MONTHS.map((n, i) => w > 560 || i % 2 === 0 ? text(m + (dnum(`${Y}-${String(i + 1).padStart(2, "0")}-01`) - a) / LENGTH * (w - m * 2), h - s * .3, n, s, "#111214A8") : "").join("");
+}
+
+function vizShares(w, h) {
+  const s = small(w, h), top = s * 2.8, room = h - top - s * 2, step = w / TM.length, gap = Math.max(3, step * .05);
+  let o = "", lx = 0;
+  for (const f of FAMS) { o += rect(lx, s * .12, s * 1.1, s * 1.1, FAM[f].dark, 4) + text(lx + s * 1.6, s * 1.12, f, s * 1.2, "#F4EFE6"); lx += s * (3.4 + f.length * .68); }
+  TM.forEach((m, i) => { let y = top + room;
+    for (const f of FAMS) { const v = share(m, f), hh = v * room; if (hh < 1) continue; y -= hh;
+      o += rect(i * step, y + 1.5, step - gap, Math.max(1.5, hh - 3), FAM[f].dark, 5, "gy", i * 45);
+      if (hh > s * 2.4 && step > 34) o += text(i * step + (step - gap) / 2, y + hh / 2 + s * .35, `${Math.round(v * 100)}%`, s * .95, "#2A1207", "middle", 650, "fa", 500 + i * 45); }
+    o += text(i * step + (step - gap) / 2, h - s * .3, step < 34 ? MONTHS[+m.month.slice(5) - 1][0] : MONTHS[+m.month.slice(5) - 1], s, "#F4EFE6B0", "middle"); });
+  return o;
+}
+
+function vizModels(w, h) {
+  const line = R.main_model_timeline, rows = Object.entries(R.main_model_days).slice(0, 6), s = small(w, h);
+  const a = dnum(line[0][0]), b = dnum(line.at(-1)[0]) + 1, left = Math.max(s * 10.5, w * .175, s * (5.4 + Math.max(...rows.map(q => q[0].length)) * .56)), row = (h - s * 1.8) / rows.length, gap = Math.min(10, row * .14), px = (w - left) / (b - a);
+  let o = "";
+  rows.forEach(([name, days], i) => { const y = i * row, f = famOf(name), c = FAM[f].light;
+    o += glyph(0, y + (row - gap) / 2 - s * .55, s * 1.1, c, name) + text(s * 1.6, y + (row - gap) / 2 + s * .4, name, s * 1.1, "#10142A") + text(left - s, y + (row - gap) / 2 + s * .4, days, s, "#10142AA0", "end") + rect(left, y, w - left, row - gap, "#10142A17", 5);
+    let run = null; const flush = () => { if (run) o += `<rect x="${f1(left + (run.a - a) * px)}" y="${f1(y)}" width="${f1((run.b - run.a + 1) * px + .4)}" height="${f1(row - gap)}" fill="${c}" opacity="${run.k ? 1 : .5}" class="gy" style="--d:${Math.round((run.a - a) * 2.4)}ms"/>`; run = null; };
+    for (const [d, m, known] of line) { const x = dnum(d); if (m !== name) { continue; } if (run && x === run.b + 1 && known === run.k) run.b = x; else { flush(); run = {a: x, b: x, k: known}; } } flush(); });
+  return o + text(left, h - s * .2, day(line[0][0]), s, "#10142AA0") + text(w, h - s * .2, day(line.at(-1)[0]), s, "#10142AA0", "end");
+}
+
+function vizTokenDays(w, h) {
+  const s = small(w, h), top = s * 2.2, room = h - top - s * 2, step = w / SPAN.length, most = Math.max(...SPAN.map(q => q.tokens)), hot = SPAN.findIndex(q => q.tokens === most);
+  return SPAN.map((q, i) => rect(i * step, top + room - Math.max(2, q.tokens / most * room), step * .8, Math.max(2, q.tokens / most * room), i === hot ? "#3D1BA8" : "#111214", Math.min(6, step * .2), "gy", i * 15)).join("")
+    + text(Math.min(w - s * 2.5, Math.max(s * 2.5, (hot + .4) * step)), top - s * .6, brief(most), s * 1.35, "#3D1BA8", "middle", 700, "fa", 500) + text(0, h - s * .3, day(SPAN[0].iso), s, "#111214B0") + text(w, h - s * .3, day(SPAN.at(-1).iso), s, "#111214B0", "end");
+}
+function vizTokens(w, h) {
+  if (SPAN) return vizTokenDays(w, h);
+  const s = small(w, h), top = s * 2.2, room = h - top - s * 2, step = w / TM.length, gap = Math.max(4, step * .1), most = Math.max(...TM.map(m => m.tokens));
+  return TM.map((m, i) => { const v = Math.max(3, m.tokens / most * room), x = i * step, hot = m.tokens === most;
+    return rect(x, top + room - v, step - gap, v, hot ? "#3D1BA8" : "#111214", Math.min(10, step * .1), "gy", i * 50) + text(x + (step - gap) / 2, top + room - v - s * .6, step > 46 ? brief(m.tokens) : unit(m.tokens).v + (unit(m.tokens).short === unit(most).short ? "" : unit(m.tokens).short), hot ? s * 1.35 : s * 1.05, hot ? "#3D1BA8" : "#111214", "middle", 700, "fa", 400 + i * 50) + text(x + (step - gap) / 2, h - s * .3, step < 34 ? MONTHS[+m.month.slice(5) - 1][0] : MONTHS[+m.month.slice(5) - 1], s, "#111214B0", "middle"); }).join("");
+}
+
+function bill(x, y, w, muted) {
+  const h = w * .44, p = muted ? "#7E978C" : "#CBE9D7", ink = muted ? "#33483F" : "#2F7A57";
+  const ring = (cx, r) => `<circle cx="${f1(cx)}" cy="${f1(y + h / 2)}" r="${f1(r)}" fill="none" stroke="${ink}" stroke-width="${f1(w * .009)}"/>`;
+  let o = rect(x, y, w, h, p, w * .025) + `<rect x="${f1(x + w * .035)}" y="${f1(y + w * .035)}" width="${f1(w * .93)}" height="${f1(h - w * .07)}" rx="${f1(w * .02)}" fill="none" stroke="${ink}" stroke-width="${f1(w * .009)}"/>` + ring(x + w / 2, h * .3);
+  for (const [cx, cy] of [[.1, .24], [.9, .24], [.1, .8], [.9, .8]]) o += text(x + w * cx, y + h * cy + w * .02, "$", w * .075, ink, "middle", 700, "");
+  return o + (muted ? text(x + w / 2, y + h / 2 + w * .045, "$", w * .13, ink, "middle", 700, "") : "");
+}
+const PER_PROMPT = TM.filter(m => m.prompts >= 5).map(m => ({month: m.month, v: m.tokens / m.prompts}));
+const perTimes = PER_PROMPT.length > 1 ? Math.floor(PER_PROMPT.at(-1).v / PER_PROMPT[0].v) : 0;
+function vizPerPrompt(w, h) { /* a chat bubble a month, area = tokens for each prompt */
+  const s = small(w, h), n = PER_PROMPT.length, most = Math.max(...PER_PROMPT.map(m => m.v)), low = s * 2.2, head = s * 1.7;
+  const tops = c => Array.from({length: Math.ceil(n / c)}, (_, q) => Math.sqrt(Math.max(...PER_PROMPT.slice(q * c, q * c + c).map(m => m.v)) / most)); /* a row is as tall as its biggest bubble */
+  const fit = c => Math.min(w / c * .94, (h - tops(c).length * (low + head)) / (.92 * tops(c).reduce((a, b) => a + b, 0))), cols = [2, 3, 4, 6].reduce((a, b) => fit(b) > fit(a) + 1 ? b : a), cw = w / cols, full = fit(cols), rows = tops(cols);
+  const spare = (h - rows.reduce((a, b) => a + b * full * .92 + low + head, 0)) / rows.length, foot = rows.map((_, q) => rows.slice(0, q + 1).reduce((a, b) => a + b * full * .92 + low + head + spare, 0) - low);
+  return PER_PROMPT.map(({month, v}, i) => { const bw = full * Math.sqrt(v / most), bh = bw * .78, x = i % cols * cw, y = foot[Math.floor(i / cols)], tail = bw * .14, top = y - tail - bh, rad = bw * .2, end = i === 0 || i === n - 1, fill = end ? "#4A22C9" : "#191230", inside = bw > s * 3.7, size = inside ? Math.min(bw * .27, s * 2.6) : s * 1.15, d = i * 80;
+    return `<g class="up" style="--d:${d}ms">` + rect(x, top, bw, bh, fill, rad) + `<path d="M${f1(x + bw * .2)} ${f1(top + bh - 1)}h${f1(bw * .24)}L${f1(x + bw * .2)} ${f1(y)}Z" fill="${fill}"/></g>`
+      + text(inside ? x + bw / 2 : x, inside ? top + bh / 2 + size * .36 : top - s * .55, brief(v), size, inside ? "#F6F0FF" : fill, inside ? "middle" : "start", 700, "fa", d + 200)
+      + text(x, y + s * 1.45, MONTHS[+month.slice(5) - 1], s * 1.05, end ? "#4A22C9" : "#191230B0", "start", 650, "fa", d); }).join("");
+}
+const byTokens = [...R.tokens_by_day].sort((a, b) => b[1] - a[1]), halfDays = (() => { let sum = 0; const all = byTokens.reduce((a, q) => a + q[1], 0); return byTokens.findIndex(q => (sum += q[1]) >= all / 2) + 1; })(), lateHalf = TM.length > 5 ? byTokens.slice(0, halfDays).filter(q => q[0] >= TM.at(-3).month).length : 0;
+function squarify(list, x, y, w, h) { /* tiles as close to square as they go, area = value */
+  const scale = w * h / list.reduce((a, q) => a + q[1], 0), out = []; let left = list.map(q => [q, q[1] * scale]).filter(q => q[1] > 0);
+  while (left.length) { const edge = Math.min(w, h), worst = row => { const t = row.reduce((a, q) => a + q[1], 0); return Math.max(edge * edge * row[0][1] / (t * t), t * t / (edge * edge * row.at(-1)[1])); }; let n = 1;
+    while (n < left.length && worst(left.slice(0, n + 1)) <= worst(left.slice(0, n))) n++;
+    const row = left.slice(0, n), thick = row.reduce((a, q) => a + q[1], 0) / edge; let at = 0;
+    for (const [q, area] of row) { const len = area / thick; out.push(w < h ? {q, x: x + at, y, w: len, h: thick} : {q, x, y: y + at, w: thick, h: len}); at += len; }
+    if (w < h) { y += thick; h -= thick; } else { x += thick; w -= thick; } left = left.slice(n); }
+  return out;
+}
+function vizHalf(w, h) { /* the busiest days fill one half, every other day fills the other */
+  const s = small(w, h), across = land(), low = s * 1.9, g = s * 1.1, bw = across ? (w - g) / 2 : w, bh = across ? h - low : (h - g) / 2 - low; let o = "";
+  [[byTokens.slice(0, halfDays), `Your ${halfDays} biggest days`, "#D10A5E"], [byTokens.slice(halfDays), "Every other day", "#3B0A22"]].forEach(([list, label, fill], k) => { const x = across ? k * (bw + g) : 0, y = across ? 0 : k * (bh + low + g);
+    o += text(x, y + s * .95, label, s * 1.2, fill, "start", 700, "fa", k * 500) + text(x + bw, y + s * .95, brief(list.reduce((a, q) => a + q[1], 0)) + " tokens", s * 1.2, fill, "end", 700, "fa", k * 500);
+    squarify(list, x, y + low, bw, bh).forEach((t, i) => { const pad = k ? .7 : 1.3, d = k * 500 + (k ? i * 3 : i * 25); o += rect(t.x + pad, t.y + pad, t.w - pad * 2, t.h - pad * 2, fill, k ? 2 : 6, "fa", d); if (k) return; const name = day(t.q[0]), mid = t.x + t.w / 2, cy = t.y + t.h / 2, put = (y, l) => { o += text(mid, y, l, s * .92, "#FFE9F1", "middle", 650, "fa", d + 100); };
+      if (t.w > name.length * s * .52 + s * .9 && t.h > s * 1.6) put(cy + s * .32, name); else if (t.w > s * 2.2 && t.h > s * 2.7) name.split(" ").forEach((l, q) => put(cy + s * (q * 1.05 - .2), l)); }); });
+  return o;
+}
+
+/* the cost and token slides name the same models, so they can be read side by side */
+const COSTLY = Object.entries(R.api_price_by_model).slice(0, 8).filter(([, v]) => v >= R.api_price_usd * .04).map(e => e[0]), CLUBBED = (() => { const left = Object.keys(R.tokens_by_model).filter(m => !COSTLY.includes(m)); if (left.length === 1 && left[0] in R.api_price_by_model) COSTLY.push(left[0]); return left.length === 1 && COSTLY.includes(left[0]) ? 0 : left.length; })(), OTHERS = CLUBBED === 1 ? "1 other" : `${CLUBBED} others`;
+const costShare = family => Object.entries(R.api_price_by_model).reduce((a, [m, v]) => a + (famOf(m) === family ? v : 0), 0) / R.api_price_usd;
+function vizTrade(w, h) { /* share of tokens on the left flows into share of cost on the right */
+  const s = small(w, h), rows = COSTLY.map(m => [m, R.tokens_by_model[m] / R.tokens_total, R.api_price_by_model[m] / R.api_price_usd, famOf(m)]);
+  if (CLUBBED > 0) rows.push([OTHERS, 1 - rows.reduce((a, q) => a + q[1], 0), 1 - rows.reduce((a, q) => a + q[2], 0), "Other"]);
+  const gap = s * .5, top = s * 2.2, free = h - top - gap * (rows.length - 1), x0 = s * 9, x1 = w - s * 6.4, mid = (x0 + x1) / 2, bar = s * .7; let a = top, b = top;
+  return text(0, s * 1.1, "Share of tokens", s * 1.15, "#191412", "start", 650) + text(w, s * 1.1, "Share of cost", s * 1.15, "#191412", "end", 650) + rows.map(([name, tok, usd, fam], i) => {
+    const ha = tok * free, hb = usd * free, [fill, edge] = {Opus: ["#E8562A", "#B5330C"], Fable: ["#5B34D6", "#33148F"], Sonnet: ["#2F6BFF", "#1539A8"], Haiku: ["#14907F", "#0A5A50"], GPT: ["#5E8C1E", "#365310"], Gemini: ["#C98A00", "#7A5200"]}[fam] ?? ["#6B5A52", "#191412"], d = i * 90, ya = a + ha / 2, yb = b + hb / 2, tall = ha > s * 4.4, big = Math.min(s * 2.7, Math.max(s * 1.05, hb * .5));
+    const o = `<path d="M${f1(x0)} ${f1(a)}C${f1(mid)} ${f1(a)} ${f1(mid)} ${f1(b)} ${f1(x1)} ${f1(b)}V${f1(b + hb)}C${f1(mid)} ${f1(b + hb)} ${f1(mid)} ${f1(a + ha)} ${f1(x0)} ${f1(a + ha)}Z" fill="${fill}" class="fa" style="--d:${d + 200}ms"/>`
+      + rect(x0 - bar / 2, a, bar, ha, edge, 3, "fa", d) + rect(x1 - bar / 2, b, bar, hb, edge, 3, "fa", d + 350)
+      + (tall ? text(x0 - s, ya + s * .5, pct(tok), s * 2.7, edge, "end", 700, "fa", d) + text(x0 - s, ya + s * 2, name, s * 1.05, "#191412", "end", 650, "fa", d)
+        : text(x0 - s * 3.7, ya + s * .37, name, s * 1.02, "#191412", "end", 650, "fa", d) + text(x0 - s, ya + s * .37, pct(tok), s * 1.02, edge, "end", 700, "fa", d))
+      + text(x1 + s, yb + big * .36, pct(usd), big, edge, "start", 700, "fa", d + 350);
+    a += ha + gap; b += hb + gap; return o; }).join("");
+}
+
+function vizSpend(w, h) {
+  const all = Object.entries(R.api_price_by_model), big = all.slice(0, COSTLY.length), rest = all.slice(big.length), items = [...big, ...(rest.length ? [[OTHERS, rest.reduce((a, [, v]) => a + v, 0)]] : [])], longest = Math.max(...items.map(i => i[0].length)), tight = w / items.length < Math.max(90, small(w, h) * (longest * .6 + 2.4));
+  const s = small(w, h), slot = w / items.length, bw = Math.min(slot * .74, h * .62), lean = items.length > 5 ? .5 : 1, face = bw * .44 * lean, floor = h - s * 2.6, most = Math.max(...items.map(i => i[1])), room = Math.max(10, floor - face - s * 3.4), leaf = Math.max(3.5, bw * .026);
+  let o = rect(0, floor + 2, w, 1.5, "#ECFAF240");
+  items.forEach(([name, v], i) => { const x = i * slot, muted = false, club = i >= big.length, n = Math.max(1, Math.round((v / most * (room + face) - face) / leaf)), top = floor - n * leaf - face; let g = "";
+    for (let k = 0; k < n; k++) g += rect(x + [0, .7, -.5, .4, -.8, .6][k % 6], floor - face * .1 - (k + 1) * leaf, bw, leaf - .9, k % 2 ? (muted ? "#5B766C" : "#8FC7A8") : (muted ? "#6E8B80" : "#A9D8BD"), 1.5);
+    g = rect(x, floor - face * .1 - 1, bw, face * .1, muted ? "#4C655B" : "#7DB596", 2) + g + `<g transform="translate(0 ${f1(top + face * -.1 + leaf * .2)}) scale(1 ${lean})">${bill(x, 0, bw, muted)}</g>`;
+    if (!muted) g += rect(x + bw * .4, top - face * .1, bw * .2, floor - top + face * .1, "#EBD6A4", 0) + rect(x + bw * .4, top + face * .9, bw * .2, floor - top - face * .9, "#D9BE82", 0) + text(x + bw / 2, top + face * .5, "$", bw * .1, "#7A5A1E", "middle", 700, "");
+    o += `<g class="up" style="--d:${i * 110}ms">${g}</g>` + text(x, top - s * 1.1, "$" + n0(v), s * (tight ? 1.12 : 1.5), muted ? "#ECFAF299" : "#ECFAF2", "start", 700, "fa", 300 + i * 110);
+    if (!club && !tight) o += glyph(x, h - s * 1.25, s * 1.1, "#6EE7B7", name);
+    o += text(x + (club || tight ? 0 : s * 1.6), h - s * .3, slot > 150 ? `${name} <tspan fill="#ECFAF2A0">${Math.round(v / R.api_price_usd * 100)}%</tspan>` : name, s * (tight ? .92 : 1.05), "#ECFAF2"); });
+  return o;
+}
+
+const tries = (() => { const t = Object.entries(R.hours_to_try); for (const [m, v] of Object.entries(R.first_use_of_new_models)) if (!(m in R.hours_to_try) && v.first_seen >= v.launched) t.push([m, Math.max(24, (dnum(v.first_seen) - dnum(v.launched)) * 24)]); return t.sort((a, b) => a[1] - b[1]); })();
+const wait = h => h < 1 ? "under an hour" : h < 1.6 ? "about an hour" : h < 24 ? `${Math.round(h)} hours` : plural(h / 24, "day");
+function vizTried(w, h) {
+  const s = small(w, h), left = Math.max(s * 7.5, w * .15), row = Math.min((h - s * 2) / tries.length, h * .24), bar = Math.min(row * .66, 64), max = Math.log(Math.max(...tries.map(t => t[1])) + 1), x = v => Math.log(v + 1) / max * (w - left - s * 7.5);
+  return tries.map(([m, v], i) => { const y = i * row, len = Math.max(bar * 1.3, x(v)), hot = i === 0;
+    return text(0, y + bar / 2 + s * .4, m, s * 1.15, "#06203A") + rect(left, y, len, bar, hot ? "#1B33D1" : "#06203A", 7, "gx", i * 90) + glyph(left + len - bar * .82, y + bar * .22, bar * .56, hot ? "#FFFFFF" : "#F08A5D", m) + text(left + len + s * .7, y + bar / 2 + s * .4, wait(v), s * 1.1, "#06203A", "start", 600, "fa", 600 + i * 90); }).join("")
+    + [["Launch", 0], ["1 hour", 1], ["1 day", 24], ["1 week", 168]].filter(t => Math.log(t[1] + 1) <= max && (w > 600 || t[1] !== 1)).map(([l, v]) => text(left + x(v), Math.min(h - s * .2, tries.length * row + s * 1.2), l, s * .95, "#06203AA8")).join("");
+}
+
+/* the afternoon peak first, then the night one; read off the minute-by-minute line, named to the nearest hour */
+const peaks = [...R.day_curve.peaks].sort((a, b) => (a[0] + 720) % 1440 - (b[0] + 720) % 1440), twoPeaks = peaks.length > 1, peakName = m => { const h = Math.round(m / 60) % 24; return h === 0 ? "midnight" : h === 12 ? "noon" : hour(h); };
+const quiet = (() => { const H = R.hours, low = R.prompts / 96; let best = {from: 0, length: 0}; for (let a = 0; a < 24; a++) { let l = 0; while (l < 24 && H[(a + l) % 24] < low) l++; if (l > best.length) best = {from: a, length: l}; } return best; })();
+function vizHours(w, h) { /* noon to noon, so a late night is one hill and not two halves */
+  const s = small(w, h), floor = h - s * 2, top = s * 3, X = i => i / 24 * w, Y = v => floor - v * (floor - top), L = R.day_curve.line, at = m => ((m / 60) + 12) % 24;
+  const d = `M0 ${floor}` + Array.from({length: L.length + 1}, (_, i) => `L${f1(i / L.length * w)} ${f1(Y(L[(i + L.length / 2) % L.length]))}`).join("") + `L${w} ${floor}Z`;
+  const q = (quiet.from + 12) % 24;
+  return `<defs><linearGradient id="sun"><stop offset="0" stop-color="#FBBF24"/><stop offset=".22" stop-color="#EA580C"/><stop offset=".38" stop-color="#BE123C"/><stop offset=".52" stop-color="#6D28D9"/><stop offset=".7" stop-color="#4C1D95"/><stop offset=".9" stop-color="#EA580C"/><stop offset="1" stop-color="#FBBF24"/></linearGradient></defs>`
+    + (!twoPeaks ? rect(q / 24 * w, top * .6, quiet.length / 24 * w, floor - top * .6, "#C2410C1C", 0, "fa", 500) : "") + `<path d="${d}" fill="url(#sun)" class="gy"/>` + rect(0, floor - 1, w, 2, "#191412")
+    + peaks.map(([m, v], i) => { const x = X(at(m)), y = Y(v); return `<g class="fa" style="--d:${800 + i * 200}ms"><path d="M${f1(x)} ${floor}V${f1(top * .62)}" stroke="#191412" stroke-width="2"/></g>` + text(Math.min(w - s * 4, Math.max(s * 4, x)), top * .42, peakName(m).replace(/^[mn]/, c => c.toUpperCase()), s * 1.4, "#191412", "middle", 700, "fa", 800 + i * 200); }).join("")
+    + [3, 6, 9, 12, 15, 18, 21].filter((_, i) => w > 560 || i % 2 === 1).map(i => text(X(i), h - s * .3, i === 12 ? "12 AM" : hour(i + 12), s, "#191412B0", "middle")).join("");
+}
+
+const rates = R.months.map(m => m.prompts / Math.max(1, m.days)), full = Math.min(10, Math.max(...R.months.map(m => m.days))), peakRate = R.months.reduce((b, m, i) => m.days >= full && (b < 0 || rates[i] > rates[b]) ? i : b, -1);
+const perBlock = Math.max(1, Math.ceil(rates[peakRate] / 24));
+function vizRate(w, h) {
+  const s = small(w, h), step = w / rates.length, gap = Math.max(4, step * .06), top = s * 2, room = h - top - s * 2, most = rates[peakRate], n = Math.ceil(most / perBlock), bh = room / n;
+  return rates.map((v, i) => { const k = Math.max(1, Math.round(v / perBlock)), hot = i === peakRate; let o = "";
+    for (let j = 0; j < k; j++) o += rect(i * step, top + room - (j + 1) * bh, step - gap, bh - Math.min(4, bh * .24), hot ? "#FFD9A0" : "#FFF6EC8C", 3, "fa", i * 30 + j * 22);
+    return o + text(i * step + (step - gap) / 2, top + room - k * bh - s * .5, n0(v), hot ? s * 1.4 : s, "#FFF6EC", "middle", hot ? 700 : 600, "fa", 500 + i * 30) + text(i * step + (step - gap) / 2, h - s * .3, step < 34 ? MONTHS[+R.months[i].month.slice(5) - 1][0] : MONTHS[+R.months[i].month.slice(5) - 1], s, "#FFF6ECC0", "middle"); }).join("");
+}
+
+const streak = (() => { const d = Object.keys(R.daily).sort(); let best = [d[0], d[0], 1], a = d[0], n = 1; for (let i = 1; i < d.length; i++) { if (dnum(d[i]) === dnum(d[i - 1]) + 1) n++; else { a = d[i]; n = 1; } if (n > best[2]) best = [a, d[i], n]; } return best; })();
+const ranks = Object.values(R.daily).sort((a, b) => a - b);
+const shade = n => Math.min(3, Math.ceil((ranks.findLastIndex(x => x <= n) + 1) / ranks.length * 4) - 1);
+function vizDays(w, h) {
+  const s = small(w, h), parts = w > h * 1.6 ? 1 : w > h ? 2 : 3, start = dnum(JAN1), end = dnum(`${Y}-12-31`), monday = start - (start + 3) % 7, weeks = Math.ceil((end - monday + 1) / 7), per = Math.ceil(weeks / parts), left = s * 2.7, p = Math.min((w - left) / per, (h / parts - s * 2) / 7), tones = ["#8FE0B4", "#34B27B", "#0F7A50", "#063D29"], a = dnum(streak[0]), b = dnum(streak[1]);
+  let o = "", band = p * 7 + s * 2.1, off = Math.max(0, (h - band * parts) / 2);
+  for (let q = 0; q < parts; q++) for (let i = 0; i < 7; i++) if (p > s * .98 || i % 2 === 0) o += text(0, off + q * band + s * 1.6 + i * p + p * .42 + s * .3, DAYS[i].slice(0, 3), Math.min(s, p * 1.3) * .9, "#06281DB0");
+  for (let d = start; d <= end; d++) { const k = Math.floor((d - monday) / 7), part = Math.floor(k / per), x = left + (k % per) * p, y = off + part * band + s * 1.6 + (d - monday) % 7 * p, iso = new Date(d * 864e5).toISOString().slice(0, 10), v = R.daily[iso];
+    if (iso.endsWith("-01")) o += text(x, off + part * band + s, MONTHS[+iso.slice(5, 7) - 1], s, "#06281DB0");
+    o += rect(x, y, p * .84, p * .84, v ? tones[shade(v)] : "#06281D14", p * .2, "fa", k * 14, d >= a && d <= b ? `stroke="#E3006F" stroke-width="${f1(Math.max(1.4, p * .09))}"` : ""); }
+  return o;
+}
+
+function vizDots(w, h, lit, on = "#F5C2FF", off = "#F5C2FF2A", total = 100, tail = 0) {
+  const s = small(w, h); let cols = 1, best = 0; for (let c = 1; c <= total; c++) { const p = Math.min(w / c, (h - s * 2) / Math.ceil(total / c)); if (p > best + .01) { best = p; cols = c; } }
+  const p = best, stepX = Math.min(w / cols, p * 1.3); let o = "";
+  for (let i = 0; i < total; i++) o += `<circle cx="${f1((i % cols + .5) * stepX)}" cy="${f1(s * 2 + (Math.floor(i / cols) + .5) * p)}" r="${f1(p * .4)}" fill="${i >= lit ? off : i >= lit - tail ? "#FF8DD8" : on}" class="fa" style="--d:${Math.round(i * 700 / total)}ms"/>`;
+  return o;
+}
+
+const bigDay = R.tokens_by_day.length ? R.tokens_by_day.reduce((a, b) => b[1] > a[1] ? b : a) : null;
+function vizGrowth(w, h) { /* circles resting on one point, areas to scale */
+  const s = small(w * 1.5, h * 1.2), pick = [0, .27, .73, 1].map(q => TM[Math.round(q * (TM.length - 1))]).filter((m, i, a) => m && a.indexOf(m) === i), most = Math.max(...pick.map(m => m.tokens)), room = Math.min(h, (w - s * 7.5) * (land() ? .86 : 1)), cx = land() ? w - s * 7.5 - room / 2 : room / 2 + Math.max(0, (w - room - s * 7.5) / 2), tones = ["#111214", "#1B33D1", "#F2541B", "#FFF3E2"]; let o = "";
+  const list = pick.map((m, i) => ({m, r: room / 2 * Math.sqrt(m.tokens / most), c: tones[i + 4 - pick.length]})).sort((a, b) => b.r - a.r);
+  list.forEach((q, i) => { const cy = h - q.r, top = h - q.r * 2, ly = Math.max(s * .9, top + s * .3); o += `<circle cx="${f1(cx)}" cy="${f1(cy)}" r="${f1(q.r)}" fill="${q.c === "#111214" ? "#111214" : q.c}" class="gy" style="--d:${(list.length - i) * 130}ms"/>`; q.y = ly; q.top = top; });
+  let floor = h + s; [...list].reverse().forEach(q => { q.y = Math.min(q.y, floor - s * 2.7); floor = q.y; });
+  for (const q of list) { const x = cx + room / 2 + s * 1.4; o += `<path d="M${f1(cx)} ${f1(q.top + 1)}L${f1(x - s * .5)} ${f1(Math.abs(q.y - s * .4 - q.top) < s ? q.top + 1 : q.y - s * .4)}" stroke="#111214" stroke-width="1.5" class="fa" style="--d:900ms"/>` + text(x, q.y, monthName(q.m), s, "#111214B8", "start", 600, "fa", 900) + text(x, q.y + s * 1.35, brief(q.m.tokens), s * 1.35, "#111214", "start", 700, "fa", 900); }
+  return o;
+}
+
+function vizYear(w, h) { /* one line a day, clockwise from January */
+  const R0 = Math.min(w, h) / 2, s = Math.max(11, R0 * .05), cx = land() ? w - R0 : w / 2, cy = h / 2, out = R0 * 1.02, hole = out * .4, most = bigDay[1], a0 = dnum(JAN1); let o = "";
+  const at = (d, r) => { const t = d / LENGTH * Math.PI * 2 - Math.PI / 2; return [cx + Math.cos(t) * r, cy + Math.sin(t) * r]; };
+  for (let m = 0; m < 12; m++) { const d = dnum(`${Y}-${String(m + 1).padStart(2, "0")}-15`) - a0, [x, y] = at(d, hole - s * 1.1); if (R0 > 120) o += text(x, y + s * .35, MONTHS[m], s * .92, "#F4EFE6A0", "middle", 600, "fa", 200); }
+  for (const [d, n, f] of R.tokens_by_day) { const k = dnum(d) - a0, hot = d === bigDay[0], [x1, y1] = at(k, hole), [x2, y2] = at(k, hole + Math.max(2, (n / most) ** .42 * (out - hole))); o += `<path d="M${f1(x1)} ${f1(y1)}L${f1(x2)} ${f1(y2)}" stroke="${hot ? "#DDFB4B" : FAM[f].dark}" stroke-width="${f1(out * (hot ? .02 : .0105))}" stroke-linecap="round" class="fa" style="--d:${Math.round(k * 3)}ms"/>`; }
+  return o;
+}
+
+const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"], slot = (() => { let b = [0, 0, 0]; R.week_hours.forEach((row, d) => row.forEach((n, hr) => { if (n > b[2]) b = [d, hr, n]; })); return b; })();
+const byDay = R.week_hours.map(r => r.reduce((a, b) => a + b, 0)), quietDay = byDay.indexOf(Math.min(...byDay));
+function vizWeek(w, h) { /* a day runs from 6 AM to 6 AM */
+  const flip = h > w * 1.05, s = small(w, h) * (flip ? 1.15 : 1), left = flip ? s * 3.6 : s * 6.2, top = flip ? s * 1.8 : 0, cols = flip ? 7 : 24, rows = flip ? 24 : 7, px = (w - left) / cols, py = (h - top - (flip ? 0 : s * 2)) / rows, r = Math.min(px * .5, py * (flip ? .56 : .5)), most = slot[2], plain = new URLSearchParams(location.search).get("week") === "plain", ramp = ["#1F5C85", "#2F86B5", "#5DB8E8", "#A9E0FB", "#FFF3E2"], tops = R.week_hours.map(q => q.indexOf(Math.max(...q))); let o = "";
+  for (let d = 0; d < 7; d++) { o += flip ? text(left + (d + .5) * px, s, DAYS[d].slice(0, 3), s, "#FFF3E2B8", "middle") : text(0, (d + .5) * py + s * .35, DAYS[d], s * 1.05, "#FFF3E2C8");
+    for (let i = 0; i < 24; i++) { const hr = (i + 6) % 24, n = R.week_hours[d][hr], x = left + ((flip ? d : i) + .5) * px, y = top + ((flip ? i : d) + .5) * py, hot = d === slot[0] && hr === slot[1], tint = plain ? "#7DD3FC" : ramp[Math.min(4, Math.floor(n / most * 5))]; if (!plain && !hot && hr === tops[d]) o += `<circle cx="${f1(x)}" cy="${f1(y)}" r="${f1(Math.sqrt(n / most) * r + s * .22)}" fill="none" stroke="#FFD02E" stroke-width="${f1(s * .16)}" class="fa" style="--d:900ms"/>`; o += `<circle cx="${f1(x)}" cy="${f1(y)}" r="${f1(n ? Math.max(1.6, Math.sqrt(n / most) * r * .94) : 1.2)}" fill="${n ? hot ? "#FFD02E" : tint : "#FFFFFF30"}" class="fa" style="--d:${i * 28}ms"/>`; } }
+  for (let i = 0; i < 24; i += 3) { const l = hour((i + 6) % 24); o += flip ? text(left - s * .6, top + (i + .5) * py + s * .35, l, s, "#FFF3E2B8", "end") : text(left + (i + .5) * px, h - s * .3, l, s, "#FFF3E2B8", "middle"); }
+  return o;
+}
+
+const WINDOWS = [["Morning", 5, 12, "#FFE08A", "#3B2A00"], ["Afternoon", 12, 17, "#FFB020", "#3B2A00"], ["Evening", 17, 21, "#F2541B", "#FFF3E2"], ["Night", 21, 24, "#7C2FD0", "#FFF3E2"], ["After midnight", 0, 5, "#2A1066", "#F5C2FF"]].map(([name, a, b, bg, ink]) => ({name, a, b, bg, ink, n: R.hours.slice(a, b).reduce((x, y) => x + y, 0)}));
+const lateN = WINDOWS[3].n + WINDOWS[4].n, lateWins = lateN > Math.max(...WINDOWS.slice(0, 3).map(q => q.n)), lateShare = Math.round(lateN / WINDOWS.reduce((a, q) => a + q.n, 0) * 100);
+const topWindow = WINDOWS.reduce((a, b) => b.n > a.n ? b : a), span = q => `${q.a === 12 ? "noon" : q.a === 0 ? "midnight" : hour(q.a)} to ${q.b === 24 ? "midnight" : q.b === 12 ? "noon" : hour(q.b)}`;
+const SHOWN = lateWins ? [...WINDOWS.slice(0, 3), {name: "Night", a: 21, b: 5, bg: "#5B2BD9", ink: "#FFF3E2", n: lateN, hot: "#FFD02E"}] : WINDOWS.filter(q => q.n / R.prompts >= .03); /* one working night, one tile */
+function vizWindows(w, h) { /* the day as tiles, each as big as its share of prompts */
+  const s = small(w, h) * 1.1, all = SHOWN.reduce((a, q) => a + q.n, 0), across = land(), g = across ? 6 : 5, rad = 14, free = (across ? w : h) - g * (SHOWN.length - 1); let at = 0, o = "";
+  SHOWN.forEach((q, i) => { const len = q.n / all * free, share = `${Math.round(q.n / all * 100)}%`, d = 400 + i * 90;
+    if (across) { const size = Math.min(s * (q.hot ? 6 : 3.1), len * .4), base = q.hot ? s * .9 + size * .74 : s * 3.1; o += rect(at, 0, len, h, q.bg, rad, "gy", i * 90) + text(at + s * .9, base, share, size, q.hot ?? q.ink, "start", 700, "fa", d); q.name.split(" ").forEach((t, j) => o += text(at + s * .9, base + s * (1.6 + j * 1.2), t, Math.min(s * 1.05, len * .165), q.ink, "start", 650, "fa", d)); const [a, b] = span(q).split(" to "); o += text(at + s * .9, h - s * 2.1, a + " to", s * .9, q.ink + "C8") + text(at + s * .9, h - s * .9, b, s * .9, q.ink + "C8"); }
+    else { const mid = at + len / 2, big = Math.min(s * (q.hot ? 4.2 : 3.4), len * .72), tall = len > s * 4; o += rect(0, at, w, len, q.bg, rad, "gx", i * 90) + text(s * 1.1, mid + big * .36, share, big, q.hot ?? q.ink, "start", 700, "fa", d) + text(w * .32, mid + (tall ? -s * .15 : s * .38), q.name, s * 1.25, q.ink, "start", 650, "fa", d) + text(tall ? w * .32 : w - s * 1.1, mid + (tall ? s * 1.2 : s * .35), span(q), s, q.ink + "C8", tall ? "start" : "end", 600, "fa", d); }
+    at += len + g; });
+  return o;
+}
+
+const allActions = Object.values(R.actions).reduce((a, b) => a + b, 0);
+function vizActions(w, h) {
+  const s = small(w, h) * 1.05, tones = ["#08302C", "#0F766E", "#2F9C8F", "#F2541B", "#FFB020"], all = Object.entries(R.actions).filter(a => a[0] !== "Other").sort((a, b) => b[1] - a[1]), list = all.slice(0, 4); let o = "", k = 0;
+  list.push(["Web and other", allActions - list.reduce((a, i) => a + i[1], 0)]);
+  const lay = (items, x, y, w, h) => { if (!items.length) return; const sum = items.reduce((a, i) => a + i[1], 0);
+    if (items.length === 1) { const i = k++, [name, n] = items[0], dark = i === 4, ink = dark ? "#08302C" : "#FFFFFF", size = Math.min(w * .2, h * .3, s * 4.6), tiny = w < s * 8 || h < s * 3.4; o += rect(x + 2, y + 2, w - 4, h - 4, tones[i], 10, "fa", i * 110);
+      const words = name.split(" "), fits = name.length * s * .56 < w - s * 1.6, lines = fits ? [name] : [words.slice(0, Math.ceil(words.length / 2)).join(" "), words.slice(Math.ceil(words.length / 2)).join(" ")]; const big = Math.max(s * 1.25, size);
+      o += text(x + s * .9, y + big + s * .5, n0(n), big, ink, "start", 700, "fa", 300 + i * 110); if (!tiny || h > s * 5) lines.forEach((l, j) => o += text(x + s * .9, y + big * 1.16 + s * (1.75 + j * 1.25), l, s, ink + "D8", "start", 600, "fa", 300 + i * 110)); return; }
+    let cut = 1, acc = items[0][1]; while (cut < items.length - 1 && acc + items[cut][1] / 2 < sum / 2) acc += items[cut++][1]; const f = acc / sum;
+    if (w >= h * 1.05) { lay(items.slice(0, cut), x, y, w * f, h); lay(items.slice(cut), x + w * f, y, w * (1 - f), h); } else { lay(items.slice(0, cut), x, y, w, h * f); lay(items.slice(cut), x, y + h * f, w, h * (1 - f)); } };
+  lay(list, -2, -2, w + 4, h + 4); return o;
+}
+
+function vizThread(w, h) { /* one block per prompt, bent around each turn */
+  const total = R.most_prompts_in_one_thread, tones = R.longest_thread_days.flatMap(([, n], i) => Array(n).fill(i % 2));
+  const plan = rows => { const row = h / (rows - .26), thick = row * .74, turn = (row + thick) / 2, bend = Math.PI * row / 2, pieces = []; let len = 0;
+    for (let i = 0; i < rows; i++) { const dir = i % 2 ? -1 : 1, x = i === 0 ? 0 : dir > 0 ? turn : w - turn, to = i === rows - 1 ? (dir > 0 ? w : 0) : dir > 0 ? w - turn : turn, y = thick / 2 + i * row, long = Math.abs(to - x); pieces.push({at: len, long, x, y, dir}); len += long; if (i < rows - 1) { pieces.push({at: len, long: bend, x: to, y: y + row / 2, dir, bend: row / 2}); len += bend; } }
+    return {pieces, len, thick, cell: len / total}; };
+  let best = plan(1); for (let n = 2; n < 40; n++) { const q = plan(n); if (h / n < 12) break; best = q; if (q.cell >= q.thick * .95) break; }
+  const {pieces, thick, cell} = best, gap = Math.min(4, cell * .14), round = Math.min(8, thick * .18, cell * .2);
+  const spot = (d, side) => { const p = pieces.findLast(q => q.at <= d) ?? pieces[0], t = d - p.at; if (!p.bend) return [p.x + p.dir * t, p.y - p.dir * side]; const a = -Math.PI / 2 + p.dir * t / p.bend, far = p.bend + p.dir * side * p.dir; return [p.x + Math.cos(a) * far, p.y + Math.sin(a) * far]; };
+  const edge = thick / 2 - round;
+  return tones.map((tone, i) => { const start = i * cell, stop = start + cell, steps = 6, line = side => { /* the inside of a turn is shorter, so blocks stand further back from each other there */
+      const room = d => { const p = pieces.findLast(q => q.at <= d) ?? pieces[0]; return Math.min((round + gap / 2) * (p.bend ? p.bend / (p.bend + side) : 1), cell * .47); }, from = start + room(start), to = stop - room(stop - .01);
+      return Array.from({length: steps + 1}, (_, k) => { const d = from + (to - from) * k / steps, p = pieces.findLast(q => q.at <= d) ?? pieces[0]; return spot(d, p.bend ? side : side * p.dir); }); };
+    const up = line(edge), down = line(-edge).reverse();
+    const c = tone ? "#FFF3E2" : "#2A0F05"; return `<path d="M${[...up, ...down].map(q => q.map(f1).join(" ")).join("L")}Z" fill="${c}" stroke="${c}" stroke-width="${f1(round * 2)}" stroke-linejoin="round" class="fa" style="--d:${Math.round(i * 900 / total)}ms"/>`; }).join("");
+}
+
+function vizWorkday(w, h) { /* one block = one hour of one agent, so the blocks add up to the headline */
+  const d0 = R.busiest_work_day, s = small(w, h) * 1.1, H = 3600, last = Math.max(...d0.spans.map(q => q[1])), raw = Array.from({length: Math.max(24, Math.ceil((last - d0.from) / H))}, (_, i) => { const t = d0.from + i * H; return d0.spans.reduce((x, [f, e]) => x + Math.max(0, Math.min(e, t + H) - Math.max(f, t)), 0) / H; });
+  const want = Math.round(raw.reduce((a, b) => a + b, 0)), stack = raw.map(Math.floor), left = want - stack.reduce((a, b) => a + b, 0); raw.map((v, i) => [v - stack[i], i]).sort((a, b) => b[0] - a[0]).slice(0, left).forEach(([, i]) => stack[i]++);
+  while (stack.length > 24 && !stack.at(-1)) stack.pop();
+  const n = stack.length, most = Math.max(...stack), hot = stack.indexOf(most), top = s * 3.2, floor = h - s * 5.2, step = w / n, bh = Math.min((floor - top) / most, step * 1.7), gap = Math.min(3, step * .16); let o = "";
+  stack.forEach((k, i) => { for (let q = 0; q < k; q++) o += rect(i * step + gap / 2, floor - (q + 1) * bh + gap / 2, step - gap, bh - gap, i === hot ? "#2B0A1E" : "#DB0A6E", Math.min(5, step * .16), "fa", i * 34 + q * 14); });
+  const at = t => (t - d0.from) / H * step, clockAt = i => { const c = (i + 6) % 24; return c === 12 ? "Noon" : c === 0 ? "Midnight" : hour(c); };
+  o += text(Math.min(w - s * 7.6, (hot + .5) * step), floor - most * bh - s * .7, `${most} hours of work at ${clockAt(hot)}`, s * 1.2, "#2B0A1E", "middle", 700, "fa", 1100);
+  const y = floor + s * 1.3; o += `<path d="M0 ${f1(y)}H${f1(w)}" stroke="#2B0A1E40" stroke-width="1.5"/>` + d0.prompts.map(t => `<circle cx="${f1(at(t))}" cy="${f1(y)}" r="${f1(s * .34)}" fill="#4A22C9" fill-opacity=".75" class="fa" style="--d:700ms"/>`).join("");
+  for (const i of [0, 6, 12, 18, 24]) if (i <= n) o += text(i * step, y + s * 2, clockAt(i), s * 1.05, "#2B0A1EC0", i ? i * step > w - s * 3 ? "end" : "middle" : "start", 600);
+  return o + `<circle cx="${f1(s * .4)}" cy="${f1(y + s * 3.55)}" r="${f1(s * .4)}" fill="#4A22C9"/>` + text(s * 1.3, y + s * 3.9, `Your ${d0.prompts.length} prompts`, s * 1.05, "#4A22C9", "start", 650);
+}
+function vizAway(w, h) { /* height = agents working; one block = ten minutes of one agent */
+  const a = R.away, s = small(w, h) * 1.1, n = Math.round((a.to - a.from) / 600), slotLen = (a.to - a.from) / n, stack = Array.from({length: n}, (_, i) => { const t = a.from + i * slotLen; return Math.round(a.spans.reduce((x, [f, e]) => x + Math.max(0, Math.min(e, t + slotLen) - Math.max(f, t)), 0) / slotLen); });
+  const most = Math.max(...stack), hot = stack.indexOf(most), top = s * 3.2, floor = h - s * 5.2, side = s * .5, step = (w - side * 2) / n, bh = Math.min((floor - top) / most, step * 1.5), gap = Math.min(3, step * .16), base = floor; let o = "";
+  stack.forEach((k, i) => { for (let q = 0; q < k; q++) o += rect(side + i * step + gap / 2, base - (q + 1) * bh + gap / 2, step - gap, bh - gap, i === hot ? "#063D29" : "#34B27B", Math.min(5, step * .16), "fa", i * 34 + q * 14); });
+  const px = Math.min(w - s * 6, Math.max(s * 5, side + (hot + .5) * step)); o += text(px, base - most * bh - s * .7, `${most} agents at once`, s * 1.2, "#063D29", "middle", 700, "fa", 1100);
+  /* me: one long silence between two prompts */
+  const y = floor + s * 1.5; o += `<path d="M${f1(side)} ${f1(y)}H${f1(w - side)}" stroke="#C4005F" stroke-width="2.5" stroke-dasharray="2 7" stroke-linecap="round" class="fa" style="--d:700ms"/>`;
+  for (const [x, anchor, l, t] of [[side, "start", "Your last prompt", a.from], [w - side, "end", "Your next prompt", a.to]]) o += `<circle cx="${f1(x)}" cy="${f1(y)}" r="${f1(s * .5)}" fill="#C4005F"/>` + text(anchor === "start" ? 0 : w, y + s * 1.9, l, s * 1.05, "#8E0045", anchor, 650, "fa", 700) + text(anchor === "start" ? 0 : w, y + s * 3.2, clock(t), s * 1.05, "#06281DC0", anchor, 600, "fa", 700);
+  return o;
+}
+
+function vizRings(w, h) {
+  const hours = R.most_agent_hours_in_one_day[1], laps = hours / 24, r = Math.min(w, h) / 2, cx = land() ? w - r : w / 2, cy = h / 2, hole = r * .34, ring = (r - hole) / Math.ceil(laps); let o = "";
+  for (let i = 0; i < Math.ceil(laps); i++) { const part = Math.min(1, laps - i), rr = hole + (i + .5) * ring, c = 2 * Math.PI * rr; o += `<circle cx="${f1(cx)}" cy="${f1(cy)}" r="${f1(rr)}" fill="none" stroke="${i ? "#E3006F" : "#2B0A1E"}" stroke-width="${f1(ring * .9)}" stroke-dasharray="${f1(c * part)} ${f1(c)}" transform="rotate(-90 ${f1(cx)} ${f1(cy)})" class="fa" style="--d:${i * 90}ms"/>`; }
+  return o + text(cx, cy + r * .06, laps.toFixed(1), r * .24, "#2B0A1E", "middle", 700) + text(cx, cy + r * .17, "days", r * .08, "#2B0A1E", "middle");
+}
+
+function vizCity(w, h) {
+  const list = Object.entries(R.daily).sort(), a = dnum(list[0][0]), rec = dnum(R.busiest_day[0]), off = 6 - (rec - a) % 7, weeks = Math.floor((dnum(list.at(-1)[0]) - a + off) / 7) + 1, s = small(w, h);
+  const wide = w > h * 1.2, shear = .22, size = w / (weeks + 7 * shear), rise = size * (wide ? .42 : .8), most = R.busiest_day[1], tall = Math.min(h - rise * 7 - s * 4.6, w * .62);
+  const lots = list.map(([d, n]) => { const k = dnum(d) - a + off; return {x: Math.floor(k / 7), y: k % 7, n, lit: d === R.busiest_day[0]}; }).sort((p, q) => p.y - q.y || p.x - q.x);
+  let o = "", label = null, spire; const tops = [];
+  for (let y = 0; y < 7; y++) for (let x = 0; x < weeks; x++) { const px = x * size + (6 - y) * shear * size, py = h - (6 - y) * rise; o += `<path d="M${f1(px)} ${f1(py)}h${f1(size * .84)}l${f1(shear * size * .84)} ${f1(-rise * .84)}h${f1(-size * .84)}z" fill="#4B28BE"/>`; }
+  for (const t of lots) { const px = t.x * size + (6 - t.y) * shear * size, py = h - (6 - t.y) * rise, hh = Math.max(2, t.n / most * tall), [roof, front, side] = t.lit ? ["#F1FFA6", "#DDFB4B", "#A3BF2B"] : ["#F8F4FF", "#BBA6F5", "#8A6CE0"], fw = size * .84, dx = shear * size * .84, dy = -rise * .84;
+    o += `<g class="gy" style="--d:${t.lit ? 700 : t.x * 11}ms"><path d="M${f1(px)} ${f1(py)}v${f1(-hh)}h${f1(fw)}v${f1(hh)}z" fill="${front}"/><path d="M${f1(px + fw)} ${f1(py)}v${f1(-hh)}l${f1(dx)} ${f1(dy)}v${f1(hh)}z" fill="${side}"/><path d="M${f1(px)} ${f1(py - hh)}l${f1(dx)} ${f1(dy)}h${f1(fw)}l${f1(-dx)} ${f1(-dy)}z" fill="${roof}"/></g>`;
+    tops.push([px, py - hh - rise]);
+    if (t.lit) { spire = [px + fw / 2, py - hh]; const lx = Math.min(w - s * 5, Math.max(s * 5, px + fw / 2)); label = lx; } }
+  const clear = Math.min(...tops.filter(([x]) => Math.abs(x - label) < s * 6.5).map(q => q[1])) - s * .7;
+  return o + `<path d="M${f1(spire[0])} ${f1(spire[1] - rise * .4)}V${f1(clear + s * .3)}" stroke="#DDFB4B" stroke-width="2" class="fa" style="--d:1100ms"/>` + text(label, clear - s * 1.3, R.busiest_day[1], s * 2, "#DDFB4B", "middle", 700, "fa", 1100) + text(label, clear, `prompts on ${day(R.busiest_day[0])}`, s, "#F6F1FF", "middle", 600, "fa", 1100);
+}
+
+/* ---------- the card ---------- */
+const SHAPES = {wide: [1600, 900], post: [1080, 1350], tall: [1080, 1920]}, shapeNow = () => { const a = innerWidth / innerHeight; return a > 1.1 ? "wide" : a > .68 ? "post" : "tall"; };
+const look = {dark: false, shape: shapeNow()};
+function drawCard(cv) {
+  const [W, H] = SHAPES[look.shape], wide = look.shape === "wide", tallest = look.shape === "tall", edge = wide ? 26 : 30, g = 14, band = wide ? 78 : tallest ? 128 : 96, pad = wide ? 30 : 32, c = cv.getContext("2d"), k = 2;
+  cv.width = W * k; cv.height = H * k; c.scale(k, k);
+  const font = (size, weight, track) => { c.font = `${weight} ${size}px "Wrapped Inter"`; c.letterSpacing = `${size * track}px`; };
+  const put = (s, x, y, size, weight, fill, max = 1e4, align = "left", track = -.05) => { font(size, weight, track); const wide = c.measureText(s).width; if (wide > max) { size *= max / wide; font(size, weight, track); } c.fillStyle = fill; c.textAlign = align; c.fillText(s, x, y); return {size, w: Math.min(max, wide)}; };
+  const box = (x, y, w, h, fill, r = 22) => { c.fillStyle = fill; c.beginPath(); c.roundRect(x, y, Math.max(0, w), Math.max(0, h), Math.max(0, Math.min(r, w / 2, h / 2))); c.fill(); };
+  const logo = (x, y, s, fill) => { const l = brand(main); if (!l) return; const [a, b, w, h] = l.box.split(" ").map(Number), z = s / Math.max(w, h); c.save(); c.translate(x, y); c.scale(z, z); c.translate(-a, -b); c.fillStyle = fill; c.fill(new Path2D(l.d), "evenodd"); c.restore(); };
+  /* number over label, from the top left corner of a tile */
+  const head = (t, value, label, ink, size, max = t.w - pad * 2, track = -.05) => { const q = put(value, t.x + pad, t.y + pad + size * .74, size, 700, ink, max, "left", track), y = t.y + pad + size * .74 + Math.max(36, size * .4); put(label, t.x + pad, y, Math.max(27, Math.min(34, size * .3)), 600, ink + "CC", max, "left", -.025); return y; };
+  const clip = (t, draw) => { c.save(); c.beginPath(); c.roundRect(t.x, t.y, t.w, t.h, 22); c.clip(); draw(); c.restore(); };
+  box(0, 0, W, H, look.dark ? "#07080B" : "#F4F2EC", 0);
+  const ink = look.dark ? "#F4EFE6" : "#0B0D12", base = edge + band * (wide ? .55 : .52);
+  put(OWNER, edge + 6, base, wide ? 44 : tallest ? 60 : 52, 650, ink, W * .66, "left", -.045); put(String(R.year), W - edge - 6, base, wide ? 33 : tallest ? 42 : 37, 600, ink + "A0", W * .3, "right", -.035);
+  const X = edge, Y = edge + band, IW = W - edge * 2, IH = H - edge - Y, T = {};
+  if (wide) { const a = Math.round(IW * .44), rx = X + a + g, rw = IW - a - g, h1 = (IH - g * 2) * .375, h2 = (IH - g * 2) * .295, h3 = IH - g * 2 - h1 - h2, big = (rw - g) * .565, sm = rw - g - big;
+    Object.assign(T, {tokens: [X, Y, a, IH], prompts: [rx, Y, big, h1], cost: [rx + big + g, Y, sm, h1], model: [rx, Y + h1 + g, sm, h2], hours: [rx + sm + g, Y + h1 + g, big, h2], days: [rx, Y + h1 + h2 + g * 2, big, h3], work: [rx + big + g, Y + h1 + h2 + g * 2, sm, h3]});
+  } else { const free = IH - g * (tallest ? 4 : 3), f = tallest ? [.31, .205, .15, .155, .18] : [.36, .235, .18, .225], hs = f.map(q => q * free), ys = []; let y = Y; for (const q of hs) { ys.push(y); y += q + g; } const big = (IW - g) * .6, sm = IW - g - big;
+    T.tokens = [X, ys[0], IW, hs[0]];
+    if (tallest) Object.assign(T, {prompts: [X, ys[1], IW, hs[1]], cost: [X, ys[2], (IW - g) / 2, hs[2]], model: [X + (IW + g) / 2, ys[2], (IW - g) / 2, hs[2]], hours: [X, ys[3], IW, hs[3]], days: [X, ys[4], big, hs[4]], work: [X + big + g, ys[4], sm, hs[4]]});
+    else Object.assign(T, {prompts: [X, ys[1], big, hs[1]], cost: [X + big + g, ys[1], sm, hs[1]], model: [X, ys[2], sm, hs[2]], hours: [X + sm + g, ys[2], big, hs[2]], days: [X, ys[3], big, hs[3]], work: [X + big + g, ys[3], sm, hs[3]]}); }
+  for (const n in T) { const [x, y, w, h] = T[n]; T[n] = {x, y, w, h}; }
+  /* tokens: the months climb to the right, the number sits in the space they leave */
+  { const t = T.tokens, size = Math.min(wide ? 176 : 190, t.h * .34); box(t.x, t.y, t.w, t.h, "#13161F"); const cb = t.y + t.h - pad - 32, ct = t.y + pad, iw = t.w - pad * 2, cols = SPAN ? SPAN.map(q => ({tokens: q.tokens, label: "", families: {[q.fam]: q.tokens}})) : TM.map(m => ({...m, label: MONTHS[+m.month.slice(5) - 1]})), sp = SPAN ? 3 : 7, st = (iw + sp) / Math.max(1, cols.length), big = Math.max(1, ...cols.map(m => m.tokens)), crowd = cols.some((m, i) => i < cols.length * .6 && m.tokens / big > .5), low = crowd ? cb - (cb - ct) * .3 : ct;
+    cols.forEach((m, i) => { let y = cb; const x = t.x + pad + i * st, full = Math.max(SPAN ? 2 : 5, m.tokens / big * (cb - low)); for (const f of FAMS) { const hh = share(m, f) * full; if (hh < 1) continue; y -= hh; box(x, y + (SPAN ? 0 : 1.5), st - sp, Math.max(2, hh - (SPAN ? 0 : 3)), FAM[f].dark, Math.min(7, st * .2)); } if (m.label) put(m.label, x + (st - 7) / 2, cb + 32, wide ? 20 : 23, 600, "#F4EFE6A8", st, "center", -.01); });
+    if (SPAN) { put(day(SPAN[0].iso), t.x + pad, cb + 32, wide ? 20 : 23, 600, "#F4EFE6A8", 300, "left", -.01); put(day(SPAN.at(-1).iso), t.x + t.w - pad, cb + 32, wide ? 20 : 23, 600, "#F4EFE6A8", 300, "right", -.01); }
+    const y = head(t, brief(R.tokens_total), gap ? `tokens since ${day(tokenDay)}` : "tokens this year", "#F4EFE6", size, iw * .64); let lx = t.x + pad; const ly = y + (wide ? 58 : 50); for (const f of FAMS) { box(lx, ly - 19, 21, 21, FAM[f].dark, 6); const q = put(f, lx + 30, ly, 24, 600, "#F4EFE6D8", 200, "left", -.02); lx += 52 + q.w; if (wide && lx > t.x + iw * .62) break; } }
+  /* prompts: the running total fills the tile */
+  { const t = T.prompts; box(t.x, t.y, t.w, t.h, "#1B33D1"); clip(t, () => { const a = dnum(JAN1), run = []; let sum = 0; const end = dnum(Object.keys(R.daily).sort().at(-1)) - a + 1; for (let d = 0; d < end; d++) { sum += R.daily[new Date((a + d) * 864e5).toISOString().slice(0, 10)] ?? 0; run.push(sum); } const n = Math.floor(t.w / 9), st = t.w / n; for (let i = 0; i < n; i++) { const v = run[Math.min(end - 1, Math.floor((i + 1) / n * end) - 1)] / sum * t.h * .86; c.fillStyle = "#7D9BFF"; c.fillRect(t.x + i * st, t.y + t.h - v, st - 3, v); } }); 
+    head(t, n0(R.prompts), "prompts sent", "#FFFFFF", Math.min(118, t.h * .36), t.w * .5); }
+  { const t = T.cost, size = Math.min(100, t.h * .36); box(t.x, t.y, t.w, t.h, "#06281D"); let y = head(t, dollars, "worth of agents", "#6EE7B7", size) + 35; put("at API prices", t.x + pad, y, Math.max(27, Math.min(34, size * .3)), 600, "#6EE7B7A8", t.w - pad * 2, "left", -.025);
+    clip(t, () => { y += 24; for (let i = 0; y < t.y + t.h; i++, y += 10) box(t.x + pad + [0, 4, -3, 2, -5][i % 5], y, t.w - pad * 2, 7.5, i % 2 ? "#8FC7A8" : "#3E8E6B", 3); }); }
+  /* main model: every day of the year, lit where it led */
+  { const t = T.model, s = Math.min(92, t.h * .36), room = t.w - pad * 2; box(t.x, t.y, t.w, t.h, "#F08A5D"); font(s, 700, -.05); const q = s * Math.min(1, room / (c.measureText(main).width + s * .86)), y = t.y + pad + s * .74; logo(t.x + pad, y - q * .745, q * .75, "#2A1207"); put(main, t.x + pad + q * .86, y, q, 700, "#2A1207"); put(`main model, ${mainDays} days`, t.x + pad, y + Math.max(38, s * .48), 30, 600, "#2A1207D0", room, "left", -.025);
+    const a = dnum(JAN1), top = y + Math.max(38, s * .48) + 24, sh = Math.min(46, t.y + t.h - pad - top), by = t.y + t.h - pad - sh; if (sh > 12) { box(t.x + pad, by, room, sh, "#2A120726", 8); c.save(); c.beginPath(); c.roundRect(t.x + pad, by, room, sh, 8); c.clip(); c.fillStyle = "#2A1207"; for (const [d, m] of R.main_model_timeline) if (m === main) c.fillRect(t.x + pad + (dnum(d) - a) / LENGTH * room, by, room / LENGTH + .5, sh); c.restore(); } }
+  { const t = T.hours, x0 = t.x + t.w * (lateWins ? .63 : .5), st = (t.x + t.w - pad - x0 + 5) / 24, m = Math.max(...R.hours); box(t.x, t.y, t.w, t.h, "#DDFB4B"); const hy = head(t, lateWins ? "9 PM to 5 AM" : hour(R.busiest_hour), lateWins ? "busiest window" : "busiest hour", "#111214", Math.min(96, t.h * .38), t.w * (lateWins ? .5 : .4), lateWins ? -.03 : -.05); if (lateWins) put(`${lateShare}% of prompts`, t.x + pad, hy + 35, 28, 600, "#111214A8", t.w * .45, "left", -.025); for (let i = 0; i < 24; i++) { const hr = (i + 12) % 24, hh = Math.max(5, R.hours[hr] / m * (t.h - pad * 2 - 24)); box(x0 + i * st, t.y + t.h - pad - 24 - hh, st - 4, hh, (lateWins ? hr >= 21 || hr < 5 : hr === R.busiest_hour) ? "#3D1BA8" : "#111214D0", 4); }
+    for (const [i, l] of [[0, "noon"], [12, "midnight"]]) if (i || st * 12 > 105) put(l, x0 + i * st + (i ? st / 2 : 0), t.y + t.h - pad + 2, 19, 600, "#111214A0", 120, i ? "center" : "left", -.01); }
+  { const t = T.days, st = dnum(JAN1), mon = st - (st + 3) % 7; box(t.x, t.y, t.w, t.h, "#FFF3E2"); const y = head(t, n0(R.active_days), "active days", "#191412", Math.min(100, t.h * .34)) + 20, p = (t.w - pad * 2) / 53, ph = Math.min((t.y + t.h - pad * .85 - y) / 7, p * 1.5), y0 = t.y + t.h - pad * .85 - ph * 7, tones = ["#FFC98A", "#FB923C", "#DC4A0B", "#7C2408"];
+    for (let d = st; d < st + LENGTH; d++) { const v = R.daily[new Date(d * 864e5).toISOString().slice(0, 10)]; box(t.x + pad + Math.floor((d - mon) / 7) * p, y0 + (d - mon) % 7 * ph, p * .84, ph * .86, v ? tones[shade(v)] : "#19141216", p * .2); } }
+  { const t = T.work, on = work && work[1] > 24, size = Math.min(100, t.h * .36); box(t.x, t.y, t.w, t.h, "#FFB8DA"); const y = head(t, n0(on ? work[1] : R.agents_at_once.with_subagents), on ? "agent hours" : "agents", "#2B0A1E", size, t.w * .5) + 35; put(on ? "in one day" : "at once", t.x + pad, y, Math.max(27, Math.min(34, size * .3)), 600, "#2B0A1ECC", t.w * .5, "left", -.025);
+    if (on) { const laps = work[1] / 24, r = Math.min(t.h / 2 - pad * .8, t.w * .235), cx = t.x + t.w - pad * .8 - r, cy = t.y + t.h / 2, n = Math.ceil(laps), lw = r * .72 / n; for (let i = 0; i < n; i++) { c.beginPath(); c.lineWidth = lw * .86; c.strokeStyle = i ? "#E3006F" : "#2B0A1E"; c.arc(cx, cy, r * .28 + (i + .5) * lw, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, laps - i)); c.stroke(); } } }
+  cv.setAttribute("aria-label", `Share card: ${words(R.tokens_total)} tokens, ${n0(R.prompts)} prompts, ${n0(R.api_price_usd)} dollars at API prices, main model ${main}, ${lateWins ? `${lateShare} percent of prompts between 9 PM and 5 AM` : `busiest at ${hourName(R.busiest_hour)}`}, ${R.active_days} active days`);
+}
+
+/* ---------- the story ---------- */
+const [main, mainDays] = Object.entries(R.main_model_days)[0] ?? ["Other", 0], bigMonth = (TM.length ? TM : R.months).reduce((a, b) => b.tokens > a.tokens ? b : a), monthName = m => LONG[+m.month.slice(5) - 1];
+const [firstFam, nextFam] = [...FAMS].sort((a, b) => R.tokens_by_family[b] - R.tokens_by_family[a]), pct = v => Math.round(v * 100) + "%";
+const dollars = "$" + n0(R.api_price_usd >= 1000 ? Math.round(R.api_price_usd / 100) * 100 : R.api_price_usd), grew = TM.length > 5 ? TM.at(-1).tokens / TM[0].tokens : 0, grewBy = grew >= 100 ? Math.floor(grew / 50) * 50 : grew >= 20 ? Math.floor(grew / 5) * 5 : Math.floor(grew);
+/* the habit furthest from an even spread over the clock and the week */
+const habits = [["after midnight", R.after_midnight_share, 5 / 24, `<b>${n0(R.after_midnight)} prompts</b> came between midnight and 5 AM.`, "after midnight"], ["before 9 AM", R.early_share, 4 / 24, `<b>${n0(R.hours.slice(5, 9).reduce((a, b) => a + b, 0))} prompts</b> came between 5 and 9 AM.`, "early"], ["on a weekend", R.weekend_share, 2 / 7, "Saturdays and Sundays are two days in seven, or 29% of the week.", "on weekends"]].sort((a, b) => b[1] / b[2] - a[1] / a[2]), habit = habits[0][1] / habits[0][2] >= .75 ? habits[0] : ["on weekdays", 1 - R.weekend_share, 5 / 7, `Saturdays and Sundays got the other <b>${pct(R.weekend_share)}</b>.`, "on weekdays"];
+/* The title, from this year only: the first of these that is true. */
+const late = R.after_midnight_share, night = R.busiest_hour >= 22 || R.busiest_hour < 5;
+const [job, why] = late > 5 / 24 ? ["Night Shift", night ? `Your busiest hour was <b>${hourName(R.busiest_hour)}</b>, with <b>${n0(R.hours[R.busiest_hour])} prompts</b>.` : `<b>${n0(R.after_midnight)} prompts</b> came between midnight and 5 AM.`]
+  : R.weekend_share > 2 / 7 ? ["Weekend Shift", `<b>${pct(R.weekend_share)}</b> of your prompts came on weekends.`]
+  : R.early_share > 6 / 24 ? ["Early Shift", `<b>${pct(R.early_share)}</b> of your prompts came between 5 and 9 AM.`]
+  : R.agents_at_once.with_subagents >= 20 ? ["Air Traffic Controller", `On ${day(R.peak_moment.on, 1)}, you had <b>${R.agents_at_once.with_subagents} agents</b> working at once: <span class="nb">${plural(R.peak_moment.main, "main session")}</span> and <span class="nb">${plural(R.peak_moment.helpers, "helper")}</span>.`]
+  : ["Everyday Shift", `You prompted on <b>${R.active_days} days</b> this year.`];
+const helpers = R.model_handoffs.reduce((a, h) => a + h[2], 0), work = R.most_agent_hours_in_one_day;
+const est = R.tokens_total, [low, high] = R.tokens_range.map(words), approx = guess ? `Before ${guess}, the split by day is approximate.` : "", missing = !gap && R.months.length > TM.length ? "Months whose logs were deleted are left out." : "";
+
+/* the running order; moving a slide means moving its name here */
+const ORDER = "prompts tokens cost tokens-vs-cost main-model families new-models hours week active-days prompts-a-day time-of-day habit helpers actions agent-hours without-you one-thread growth one-prompt biggest-day half-the-year title card".split(" ");
+const every = [
+  {id: "prompts", bg: "#F3F0E8", title: `You sent <em>${count(R.prompts)} prompts</em> this year.`, viz: vizTotal, bleed: 1, foot: ["Prompts so far, day by day"], alt: "Running total of prompts through the year"},
+  est > 0 && TM.length > 0 && {id: "tokens", bg: "#DDFB4B", hot: "#3D1BA8", title: `You used <em class="nb">${words(est)}</em> tokens.`, sub: gap ? `Counted from <b>${day(tokenDay, 1)}</b>. Older logs were already deleted.` : SPAN ? "" : `${monthName(bigMonth)} was the biggest month, with <b>${words(bigMonth.tokens)}</b>.`, viz: vizTokens, foot: [[low !== high && `Best estimate, likely ${low} to ${high}.`, approx, missing].filter(Boolean).join(" ")], alt: "Tokens per month"},
+  grew >= 2 && {id: "growth", bg: "#FFD02E", hot: "#1B33D1", title: `You ended the year using <em class="nb">over ${n0(grewBy)} times</em> more.`, sub: `From ${words(TM[0].tokens)} tokens in ${monthName(TM[0])} to <b>${words(TM.at(-1).tokens)}</b> in ${monthName(TM.at(-1))}.`, viz: vizGrowth, side: 1, foot: [`Circle areas are to scale.${madeUp(TM[0]) ? ` ${monthName(TM[0])} is an estimate.` : ""}`], alt: "Tokens in four months, as circles"},
+  PER_PROMPT.length > 5 && perTimes >= 2 && {id: "one-prompt", bg: "#DCCBFF", ink: "#191230", hot: "#4A22C9", title: `One prompt now does <em class="nb">${perTimes} times more.</em>`, sub: `From <b class="nb">${words(PER_PROMPT[0].v)}</b> tokens a prompt in ${monthName(PER_PROMPT[0])} to <b class="nb">${words(PER_PROMPT.at(-1).v)}</b> in ${monthName(PER_PROMPT.at(-1))}.`, viz: vizPerPrompt, foot: [`Areas are to scale.${madeUp(PER_PROMPT[0]) ? ` Months before ${guess} are an estimate.` : ""}`], alt: "Tokens for each prompt, month by month"},
+  bigDay && {id: "biggest-day", bg: "#0D0F14", ink: "#F6F1E6", hot: "#DDFB4B", over: bigDay && day(bigDay[0], 1), title: `Your biggest day used <em class="nb">${words(bigDay?.[1] ?? 0)}</em> tokens.`, sub: "One line for each day of the year, coloured by its main model family.", viz: vizYear, side: 1, foot: ["Lengths are on a compressed scale, so quiet days still show. " + approx], alt: "Tokens on every day of the year, around a circle"},
+  R.tokens_by_day.length > 40 && {id: "half-the-year", bg: "#FFE0EB", ink: "#2A0618", hot: "#D10A5E", title: `Half ${R.tokens_by_day.length > 100 ? "your year" : "your tokens"} happened in <em class="nb">${halfDays} days.</em>`, sub: `They used as many tokens as all your other days combined.${lateHalf >= halfDays * .6 ? ` <b>${lateHalf}</b> of them came after ${monthName(TM.at(-4))}.` : ""}`, viz: vizHalf, foot: ["Each tile is a day, sized by its tokens. " + approx], alt: "Tokens each day, as tiles in two equal halves"},
+  R.api_price_usd >= 1 && {id: "cost", bg: "#06281D", ink: "#ECFAF2", hot: "#6EE7B7", title: `You ran about <em>${count(+dollars.replace(/\D/g, ""), "$")}</em> worth of agents.`, sub: `At API prices, not what you paid. <b>${Object.keys(R.api_price_by_model)[0]}</b> cost the most.`, viz: vizSpend, foot: gap ? [`Counted from ${day(tokenDay, 1)}, when the logs that are left begin.`] : [], alt: "API-price cost by model"},
+  COSTLY.length > 1 && (() => { const top = Object.keys(R.tokens_by_model)[0], v = R.tokens_by_model[top], cost = (R.api_price_by_model[top] ?? 0) / R.api_price_usd, other = nextFam && R.tokens_by_family[nextFam] / R.tokens_total;
+    return {id: "tokens-vs-cost", bg: "#FFD3BF", ink: "#191412", hot: "#B5330C", title: `${top} was <em>${pct(v / R.tokens_total)}</em> of tokens, <em class="nb">${pct(cost)}</em> of cost.`, sub: `That’s <b>${words(v)}</b> tokens.${other ? ` ${nextFam} was <b>${pct(other)}</b> of the tokens and <b>${pct(costShare(nextFam))}</b> of the cost.` : ""}`, viz: vizTrade, side: 1, foot: [`At API prices.${guess ? ` Models from before ${guess} are a best estimate.` : ""}`], alt: "Each model’s share of tokens and share of cost"}; })(),
+  mainDays > 0 && {id: "main-model", bg: "#E4E9F7", ink: "#10142A", hot: "#C2461C", title: `<em class="nb">${mark(main)}${main}</em> was your main model for ${plural(mainDays, "day")}.`, viz: vizModels, foot: R.main_model_days_inferred ? ["Paler days are worked out from which model was newest, because those logs are gone."] : [], alt: "Which model you used most on each day"},
+  nextFam && TM.length > 1 && {id: "families", bg: "#0D0F14", ink: "#F6F1E6", hot: "#F08A5D", title: `<em>${mark(firstFam)}${firstFam}</em> or ${nextFam}?`, sub: `${firstFam} did <b>${pct(R.tokens_by_family[firstFam] / R.tokens_total)}</b> of the work, ${nextFam} <b>${pct(R.tokens_by_family[nextFam] / R.tokens_total)}</b>.`, viz: vizShares, foot: ["Share of tokens each month"], alt: "Share of tokens by model family, each month"},
+  tries.length > 1 && {id: "new-models", bg: "#8FD3FF", ink: "#06203A", hot: "#1B33D1", title: `You tried <span class="nb">${mark(tries[0][0])}${tries[0][0]}</span> <em>${tries[0][1] < 1 ? "within the hour" : wait(tries[0][1]) + " after launch"}</em>.`, viz: vizTried, alt: "Time from a model's launch to your first prompt"},
+  {id: "hours", bg: "#FFF3E2", ink: "#191412", hot: "#C2410C", title: !twoPeaks && quiet.length > 12 ? `Nearly all your prompts come between <em class="nb">${hour(quiet.from + quiet.length)} and ${hour(quiet.from)}</em>.` : !twoPeaks ? `You barely prompt from <em>${hour(quiet.from)} to ${hour(quiet.from + quiet.length)}</em>.` : `You have two peaks: <em class="nb">${peakName(peaks[0][0])}</em> and <em class="nb">${peakName(peaks.at(-1)[0])}</em>.`, viz: vizHours, bleed: 1, alt: "Prompts by hour of the day, noon to noon"},
+  {id: "week", bg: "#0B2F4A", ink: "#FFF3E2", hot: "#FFD02E", title: `Your busiest slot is <em>${DAYS[slot[0]]}, ${hour(slot[1])}</em>.`, sub: `<b>${n0(slot[2])} prompts</b> landed there over the year. ${DAYS[quietDay]}s are your quietest.`, viz: vizWeek, foot: [new URLSearchParams(location.search).get("week") === "plain" ? "Bigger means more prompts." : "Bigger and brighter means more prompts. Yellow rings mark each day’s busiest hour."], alt: "Prompts by weekday and hour"},
+  {id: "prompts-a-day", bg: "#B81D0C", ink: "#FFF6EC", hot: "#FFD9A0", title: `At your peak, <em>${count(rates[peakRate])} prompts</em> a day.`, sub: `That was ${monthName(R.months[peakRate])}. Over the year, your average active day had <b>${n0(R.prompts / R.active_days)}</b>.`, viz: vizRate, foot: [`Each block is ${plural(perBlock, "prompt")} on an average active day.`], alt: "Average prompts per active day, each month"},
+  {id: "active-days", bg: "#BDF5D6", ink: "#06281D", hot: "#C4005F", title: `${count(R.active_days)} active days.<br><em>${count(streak[2])} in a row.</em>`, sub: `The streak ran from <b>${day(streak[0], 1)}</b> to <b>${day(streak[1], 1)}</b>.`, viz: vizDays, foot: ["Each column is a week. Darker means more prompts."], alt: "Calendar of active days"},
+  habit[1] >= .1 && {id: "habit", bg: "#2A1066", ink: "#F7F2FF", hot: "#FFD02E", title: `<em>${count(Math.round(habit[1] * 100), "", "%")}</em> of your prompts came ${habit[0]}.`, sub: habit[3], viz: (w, h) => vizDots(w, h, Math.round(habit[1] * 100), "#FFD02E"), foot: ["Each dot is 1% of your prompts."], alt: `Share of prompts sent ${habit[4]}`},
+  SHOWN.length > 1 && {id: "time-of-day", bg: "#F3F0E8", hot: lateWins ? "#5B2BD9" : "#C2410C", title: lateWins ? `<em>${count(lateShare, "", "%")}</em> of your prompts came after 9 PM.` : `Your biggest window is the <em>${topWindow.name.toLowerCase()}</em>.`, sub: lateWins ? `That’s <b>${n0(lateN)} prompts</b> between 9 PM and 5 AM, ahead of <b>${pct(topWindow.n / R.prompts)}</b> between ${span(topWindow).replace(" to ", " and ")}.` : `<b>${pct(topWindow.n / R.prompts)}</b> came between ${span(topWindow).replace(" to ", " and ")}.`, viz: vizWindows, foot: ["Each tile is as big as its share of your prompts. Shares are rounded."], alt: "Prompts by part of the day"},
+  helpers >= 20 && {id: "helpers", bg: "#153CC6", ink: "#FFFFFF", hot: "#7DE3FF", title: `Your agents called in <em>${count(helpers)} helpers</em>.`, sub: `Up to <b>${R.helpers_at_once}</b> worked at the same time.`, viz: (w, h) => vizDots(w, h, helpers, "#7DE3FF", "#7DE3FF", helpers), foot: ["Only counts the logs that are left, so the real number is higher."], alt: "One dot for each helper agent"},
+  allActions >= 100 && {id: "actions", bg: "#CFE8E4", ink: "#08302C", hot: "#0F766E", title: `Your agents took <em>${count(allActions)} actions</em> for you.`, sub: `<b>${pct((R.actions.Commands ?? 0) / allActions)}</b> of them were commands.`, viz: vizActions, foot: ["Only counts the logs that are left, so the real number is higher."], alt: "What agents did, by kind"},
+  work && work[1] >= 6 && R.busiest_work_day && {id: "agent-hours", bg: "#FFB8DA", ink: "#2B0A1E", hot: "#C4005F", over: day(work[0], 1), title: `Your agents worked <em>${count(work[1])} hours</em> in one day.`, viz: vizWorkday, sub: work[1] > 24 ? `That is <b>${(work[1] / 24).toFixed(1)} days</b> of work, done in one.` : "", foot: ["Each block is one hour of work by one agent. The day runs from 6 AM to 6 AM."], alt: "Agent hours on the busiest day, in blocks of one hour"},
+  work && work[1] > 24 && {id: "agent-hours-rings", extra: 1, bg: "#FFB8DA", ink: "#2B0A1E", hot: "#C4005F", over: day(work[0], 1), title: `Your agents worked <em>${count(work[1])} hours</em> in one day.`, viz: vizRings, side: 1, sub: `That is <b>${(work[1] / 24).toFixed(1)} days</b> of work, done in one.`, foot: ["The day runs from 6 AM to 6 AM."], alt: "Agent hours on the busiest day, as rings of 24 hours"},
+  R.away && {id: "without-you", bg: "#BDF5D6", ink: "#06281D", hot: "#0B7A4F", over: day(local(R.away.from).iso, 1), title: `Your agents did <em>${count(R.away.hours)} hours</em> of work without you.`, sub: `You sent nothing for <b>${plural((R.away.to - R.away.from) / 3600, "hour")}</b>. They kept going.`, viz: vizAway, foot: ["Each block is 10 minutes of work by one agent. Taller means more agents at once."], alt: "Agents working while you were away, in blocks of ten minutes"},
+  R.most_prompts_in_one_thread >= 20 && {id: "one-thread", bg: "#F2541B", ink: "#2A0F05", hot: "#FFF3E2", title: `One thread. <em>${count(R.most_prompts_in_one_thread)} prompts.</em>`, viz: vizThread, foot: [`${day(R.longest_thread_days[0][0], 1)} to ${day(R.longest_thread_days.at(-1)[0], 1)}, ${plural(R.longest_thread_days.length, "active day")}. The colour changes with each day.`], alt: "The longest thread, one block per prompt"},
+  {id: "title", bg: "#3A18A6", ink: "#F6F1FF", hot: "#DDFB4B", title: `You’re the<br><em>${job}</em>`, sub: why, viz: vizCity, alt: "Every day of the year as a building"},
+  {id: "card", bg: "#D5C4FF", card: 1, title: "See you next year."},
+].filter(Boolean).sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id)), only = new URLSearchParams(location.search).get("only"), slides = every.filter(q => only ? q.id === only : !q.extra), alone = new URLSearchParams(location.search).get("card"); /* extras are saved apart, with ?only=id */
+
+const stage = document.getElementById("stage"), $ = id => document.getElementById(id), still = new URLSearchParams(location.search).has("still"), calm = still || matchMedia("(prefers-reduced-motion: reduce)").matches;
+if (!calm) document.body.classList.add("moving");
+if (still) document.getElementById("nav").hidden = true, document.body.classList.add("still"); /* saved images carry no buttons */
+let at = -1, playing = !calm, started = 0, spent = 0; const TIME = 7000;
+const lum = c => { const [r, g, b] = [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)); return r * .3 + g * .59 + b * .11; };
+
+function paint(el, s) {
+  const box = el.querySelector(".viz"), {width: w, height: h} = box.getBoundingClientRect();
+  if (s.card) { const cv = box.querySelector("canvas"); drawCard(cv); const k = Math.min(w / cv.width, h / cv.height); cv.style.width = cv.width * k + "px"; cv.style.height = cv.height * k + "px"; return; }
+  box.innerHTML = `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="${s.alt}">${s.viz(w, h)}</svg>`;
+}
+function tally(el) { /* the final width is reserved first, so the sentence never shifts */
+  for (const c of el.querySelectorAll(".count")) { const n = +c.dataset.n, t0 = performance.now() + 250; c.style.width = c.getBoundingClientRect().width + "px"; const say = v => c.textContent = c.dataset.b + n0(v) + c.dataset.a; say(0);
+    const run = t => { if (!c.isConnected) return; const p = Math.min(1, Math.max(0, (t - t0) / 900)); say(n * (1 - (1 - p) ** 4)); if (p < 1) requestAnimationFrame(run); }; requestAnimationFrame(run); }
+}
+function show(i, announce = true) {
+  i = Math.max(0, Math.min(slides.length - 1, i)); if (i === at) return; const s = slides[i], old = stage.querySelector(".slide.on"), el = document.createElement("section");
+  el.className = "slide on" + (s.card ? " cardslide" : "") + (s.side ? " side" : ""); el.setAttribute("role", "group"); el.setAttribute("aria-roledescription", "slide"); el.setAttribute("aria-label", `${i + 1} of ${slides.length}`);
+  const dark = lum(s.bg) < 120; el.style.cssText = `--bg:${s.bg};${s.ink ? `--ink:${s.ink};--dim:color-mix(in srgb,${s.ink} 72%,transparent);` : ""}${s.hot ? `--hot:${s.hot};` : ""}`;
+  const foot = (s.foot ?? []).filter(Boolean);
+  el.innerHTML = `${s.over ? `<p class="over up">${s.over}</p>` : ""}<h2 class="up">${s.title}</h2>${s.sub ? `<p class="sub up" style="--d:90ms">${s.sub}</p>` : ""}<div class="viz${s.bleed ? " bleed" : ""}">${s.card ? '<canvas role="img"></canvas>' : ""}</div>${foot.length ? `<p class="foot">${foot.map(f => `<span>${f}</span>`).join("")}</p>` : ""}${s.card ? '<div class="tools"><button type="button" data-do="dark"></button><button type="button" data-do="tall"></button><button type="button" data-do="copy">Copy image</button><button type="button" data-do="save">Save PNG</button></div>' : ""}`;
+  old?.classList.remove("on"); stage.append(el); at = i; paint(el, s); const words = el.querySelector("h2").textContent; if (!calm) tally(el); if (s.card) { label(el); playing = false; }
+  /* a headline can settle onto another line after the chart is drawn, so follow the room that is left */
+  const room = el.querySelector(".viz"), drawn = () => { const b = room.getBoundingClientRect(); return `${Math.round(b.width)}x${Math.round(b.height)}`; }; let last = drawn();
+  new ResizeObserver(() => { if (!el.isConnected || drawn() === last) return; last = drawn(); paint(el, s); }).observe(room);
+  if (old) { if (calm) old.remove(); else setTimeout(() => old.remove(), 760); }
+  document.body.style.setProperty("--nav", dark ? "#FFFFFF" : "#111214"); $("nav").style.color = dark ? "#FFFFFF" : "#111214"; history.replaceState(null, "", `${location.search}#${i + 1}`);
+  $("back").disabled = false; $("next").textContent = i === slides.length - 1 ? "Replay" : "Next"; $("play").hidden = i === slides.length - 1; started = performance.now(); spent = 0; button(); if (announce) $("say").textContent = `${words}. Slide ${i + 1} of ${slides.length}`;
+}
+const label = el => { el.querySelector('[data-do="dark"]').textContent = look.dark ? "Light" : "Dark"; el.querySelector('[data-do="tall"]').textContent = {wide: "4:5", post: "Tall", tall: "Wide"}[look.shape]; };
+const button = () => { $("play").querySelector("span").textContent = playing ? "Pause" : "Play"; };
+const next = () => at === slides.length - 1 ? (playing = !calm, show(0)) : show(at + 1), back = () => show(at - 1);
+const toggle = () => { if (playing) spent += performance.now() - started; else started = performance.now(); playing = !playing; button(); };
+$("next").onclick = next; $("back").onclick = back; $("play").onclick = toggle;
+stage.addEventListener("click", async e => {
+  const b = e.target.closest("[data-do]"); if (!b) return; const el = stage.querySelector(".on"), cv = el.querySelector("canvas"), what = b.dataset.do;
+  if (what === "dark" || what === "tall") { if (what === "dark") look.dark = !look.dark; else look.shape = {wide: "post", post: "tall", tall: "wide"}[look.shape]; paint(el, slides[at]); return label(el); }
+  const png = () => new Promise(done => cv.toBlob(done, "image/png"));
+  if (what === "save") { const a = document.createElement("a"); a.href = URL.createObjectURL(await png()); a.download = `token-wrapped-${Y}-${look.shape}${look.dark ? "-dark" : ""}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5e3); return; }
+  try { await navigator.clipboard.write([new ClipboardItem({"image/png": png()})]); b.textContent = "Copied"; } catch { b.textContent = "Couldn’t copy. Use Save PNG"; } setTimeout(() => b.textContent = "Copy image", 1800);
+});
+addEventListener("keydown", e => { if (e.metaKey || e.ctrlKey || e.altKey) return; if (e.key === "ArrowRight") next(); else if (e.key === "ArrowLeft") back(); else if (e.key === " " && e.target.tagName !== "BUTTON") { e.preventDefault(); toggle(); } });
+let x0 = null; stage.addEventListener("pointerdown", e => x0 = e.clientX); stage.addEventListener("pointerup", e => { if (x0 === null) return; const d = e.clientX - x0; x0 = null; if (Math.abs(d) > 50) d < 0 ? next() : back(); });
+let wait2; addEventListener("resize", () => { clearTimeout(wait2); wait2 = setTimeout(() => { const el = stage.querySelector(".on"); if (el) { document.body.classList.remove("moving"); paint(el, slides[at]); requestAnimationFrame(() => !calm && document.body.classList.add("settled")); } }, 120); });
+const tick = t => { if (playing && at < slides.length - 1) { const p = (spent + t - started) / TIME; $("play").style.setProperty("--p", Math.min(1, Math.max(0, p))); if (p >= 1 && !document.hidden) show(at + 1); } requestAnimationFrame(tick); };
+document.addEventListener("visibilitychange", () => { if (document.hidden) { if (playing) spent += performance.now() - started; } started = performance.now(); });
+await document.fonts.load('650 40px "Wrapped Inter"'); await document.fonts.ready;
+if (new URLSearchParams(location.search).has("export")) { /* for images.py */
+  document.body.innerHTML = `<pre id="out">${JSON.stringify({slides: slides.map(s => s.id), extras: every.filter(s => s.extra).map(s => s.id)})}</pre>`;
+} else if (alone) { const cv = document.createElement("canvas"); [look.shape, look.tone] = alone.split("-"); look.dark = look.tone === "dark"; drawCard(cv); cv.style.cssText = "display:block;width:100vw;height:100vh"; document.body.replaceChildren(cv);
+} else { show((parseInt(location.hash.slice(1)) || 1) - 1, false); requestAnimationFrame(tick); }
+</script>
+</body>
+</html>

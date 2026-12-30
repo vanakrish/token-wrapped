@@ -1,0 +1,6 @@
+data/
+images/
+report.json
+token-wrapped.html
+__pycache__/
+.DS_Store
